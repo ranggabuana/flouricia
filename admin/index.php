@@ -5,7 +5,7 @@ require_once __DIR__ . '/../includes/auth.php';
 require_admin_auth();
 
 $store = load_store_data();
-$allowedTabs = ['dashboard', 'shipping', 'shop', 'products', 'categories', 'orders', 'messages', 'account'];
+$allowedTabs = ['dashboard', 'shipping', 'shop', 'products', 'categories', 'orders', 'messages', 'migrations', 'account'];
 $tab = $_GET['tab'] ?? 'dashboard';
 if (!in_array($tab, $allowedTabs, true)) {
     $tab = 'dashboard';
@@ -419,6 +419,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         }
     }
 
+    // 12. Jalankan Migrasi Database Tertunda
+    elseif ($action === 'run_migrations') {
+        $res = run_pending_migrations(get_db());
+        if (!empty($res['errors'])) {
+            $_SESSION['flash_error'] = 'Migrasi gagal: ' . implode('; ', $res['errors']);
+        } elseif (!empty($res['ran'])) {
+            $_SESSION['flash_success'] = count($res['ran']) . ' migrasi berhasil dijalankan: ' . implode(', ', $res['ran']);
+        } else {
+            $_SESSION['flash_success'] = 'Semua migrasi database sudah dalam status terbaru.';
+        }
+    }
+
     header('Location: index.php?tab=' . urlencode($redirectTab));
     exit;
 }
@@ -467,9 +479,13 @@ $pageTitles = [
     'shop' => 'Profil & Kontak Toko',
     'orders' => 'Pengaturan Pemesanan & Pembayaran',
     'messages' => 'Pesan Masuk (Hubungi Kami)',
+    'migrations' => 'Database & Migrasi Skema',
     'account' => 'Pengaturan Akun Administrator',
 ];
 $currentPageTitle = $pageTitles[$tab] ?? 'Dasbor ' . $shop['brand_name'];
+
+$migrationList = get_migration_status(get_db());
+$pendingMigrationCount = count(array_filter($migrationList, static fn(array $m): bool => $m['status'] === 'pending'));
 
 $contactMessages = get_db()->query('SELECT id, name, contact_info, message, is_read, created_at FROM contact_messages ORDER BY created_at DESC, id DESC')->fetchAll();
 $unreadMessages = array_values(array_filter($contactMessages, static fn(array $m): bool => empty($m['is_read'])));
@@ -620,6 +636,7 @@ $categoriesJson = json_encode($categoryRows, JSON_UNESCAPED_UNICODE | JSON_UNESC
           ['id' => 'orders', 'label' => 'Pemesanan & Bayar', 'icon' => 'credit-card', 'chevron' => true, 'badge' => 0],
           ['id' => 'messages', 'label' => 'Pesan Hubungi Kami', 'icon' => 'inbox', 'chevron' => false, 'badge' => $unreadCount],
           ['id' => 'shop', 'label' => 'Profil & Kontak Toko', 'icon' => 'store', 'chevron' => true, 'badge' => 0],
+          ['id' => 'migrations', 'label' => 'Database & Migrasi', 'icon' => 'database', 'chevron' => false, 'badge' => $pendingMigrationCount],
           ['id' => 'account', 'label' => 'Akun Admin', 'icon' => 'shield-check', 'chevron' => false, 'badge' => 0],
       ];
       foreach ($navItems as $item):
@@ -1667,6 +1684,59 @@ $categoriesJson = json_encode($categoryRows, JSON_UNESCAPED_UNICODE | JSON_UNESC
           <div class="px-6 py-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-500">
             <p id="cat-table-info">Menampilkan 0 kategori</p>
             <div id="cat-pagination" class="flex items-center gap-1.5 flex-wrap"></div>
+          </div>
+        </div>
+
+      <?php elseif ($tab === 'migrations'): ?>
+        <!-- ================================================================= -->
+        <!-- TAB DATABASE & MIGRASI SKEMA                                      -->
+        <!-- ================================================================= -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div class="px-6 py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Riwayat &amp; Status Migrasi Database</h2>
+              <p class="text-xs text-slate-500 mt-0.5">File migrasi di folder <code class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">migrations/</code> otomatis dijalankan saat ada perubahan skema baru setelah <code class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">git pull</code>.</p>
+            </div>
+            <form method="POST" action="index.php?tab=migrations">
+              <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>" />
+              <input type="hidden" name="action" value="run_migrations" />
+              <input type="hidden" name="redirect_tab" value="migrations" />
+              <button type="submit" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors shrink-0">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                <span>Jalankan Migrasi</span>
+              </button>
+            </form>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-white">
+                  <th class="py-3.5 px-6">Nama Migrasi</th>
+                  <th class="py-3.5 px-4">Keterangan</th>
+                  <th class="py-3.5 px-4 text-center">Batch</th>
+                  <th class="py-3.5 px-4">Waktu Dijalankan</th>
+                  <th class="py-3.5 px-6 text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <?php foreach ($migrationList as $mig): ?>
+                  <tr class="hover:bg-slate-50/70 transition-colors">
+                    <td class="py-3.5 px-6 font-mono text-xs font-semibold text-slate-800"><?= e($mig['name']) ?></td>
+                    <td class="py-3.5 px-4 text-xs text-slate-600"><?= e($mig['description']) ?></td>
+                    <td class="py-3.5 px-4 text-center text-xs font-semibold text-slate-500"><?= $mig['batch'] !== null ? '#' . (int) $mig['batch'] : '-' ?></td>
+                    <td class="py-3.5 px-4 text-xs text-slate-500 whitespace-nowrap"><?= $mig['executed_at'] ? e($mig['executed_at']) : '-' ?></td>
+                    <td class="py-3.5 px-6 text-right whitespace-nowrap">
+                      <?php if ($mig['status'] === 'applied'): ?>
+                        <span class="text-xs px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-semibold">Sudah Dijalankan</span>
+                      <?php else: ?>
+                        <span class="text-xs px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 font-semibold">Menunggu</span>
+                      <?php endif; ?>
+                    </td>
+                  </tr>
+                <?php endforeach; ?>
+              </tbody>
+            </table>
           </div>
         </div>
 
