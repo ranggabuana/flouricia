@@ -7,6 +7,7 @@ $store = load_store_data();
 $shop = $store['shop'];
 $shipping = $store['shipping'];
 $orders = $store['order_settings'];
+$categories = $store['categories'] ?? [];
 
 // Hanya produk aktif yang ditampilkan ke pengunjung
 $activeProducts = array_values(array_filter(
@@ -270,12 +271,9 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
 
           <div id="catalog-filters" class="flex flex-nowrap overflow-x-auto no-scrollbar pb-1 sm:pb-0 sm:flex-wrap gap-2">
             <button type="button" data-filter="all" class="filter-btn shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-forest text-ivory transition-colors">Semua</button>
-            <button type="button" data-filter="Hand Bouquet" class="filter-btn shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-forest border border-sage/25 hover:bg-sage-soft transition-colors">Hand Bouquet</button>
-            <button type="button" data-filter="Flower Box" class="filter-btn shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-forest border border-sage/25 hover:bg-sage-soft transition-colors">Flower Box</button>
-            <button type="button" data-filter="Standing Flower" class="filter-btn shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-forest border border-sage/25 hover:bg-sage-soft transition-colors">Standing Flower</button>
-            <button type="button" data-filter="Papan Bunga" class="filter-btn shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-forest border border-sage/25 hover:bg-sage-soft transition-colors">Papan Bunga</button>
-            <button type="button" data-filter="Bunga Meja" class="filter-btn shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-forest border border-sage/25 hover:bg-sage-soft transition-colors">Bunga Meja</button>
-            <button type="button" data-filter="Custom Arrangement" class="filter-btn shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-forest border border-sage/25 hover:bg-sage-soft transition-colors">Custom</button>
+            <?php foreach ($categories as $cat): ?>
+              <button type="button" data-filter="<?= e($cat) ?>" class="filter-btn shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-forest border border-sage/25 hover:bg-sage-soft transition-colors"><?= e($cat) ?></button>
+            <?php endforeach; ?>
           </div>
         </div>
 
@@ -424,11 +422,9 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
         <div>
           <h3 class="font-serif text-lg font-semibold text-white mb-4">Kategori Produk</h3>
           <ul class="space-y-2.5 text-sm text-ivory/75">
-            <li><a href="#katalog" data-filter-target="Hand Bouquet" class="category-jump hover:text-butter">Hand Bouquet</a></li>
-            <li><a href="#katalog" data-filter-target="Flower Box" class="category-jump hover:text-butter">Flower Box</a></li>
-            <li><a href="#katalog" data-filter-target="Standing Flower" class="category-jump hover:text-butter">Standing Flower</a></li>
-            <li><a href="#katalog" data-filter-target="Papan Bunga" class="category-jump hover:text-butter">Papan Bunga</a></li>
-            <li><a href="#katalog" data-filter-target="Bunga Meja" class="category-jump hover:text-butter">Bunga Meja</a></li>
+            <?php foreach ($categories as $cat): ?>
+              <li><a href="#katalog" data-filter-target="<?= e($cat) ?>" class="category-jump hover:text-butter"><?= e($cat) ?></a></li>
+            <?php endforeach; ?>
           </ul>
         </div>
 

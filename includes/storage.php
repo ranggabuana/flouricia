@@ -213,6 +213,14 @@ function get_default_store_data(): array
                 'active' => true,
             ],
         ],
+        'categories' => [
+            'Hand Bouquet',
+            'Flower Box',
+            'Standing Flower',
+            'Papan Bunga',
+            'Bunga Meja',
+            'Custom Arrangement',
+        ],
         'admin' => [
             'username' => 'admin',
             'password_hash' => password_hash('admin123', PASSWORD_DEFAULT),
@@ -253,6 +261,23 @@ function load_store_data(): array
     $tierRows = $pdo->query('SELECT * FROM shipping_tiers ORDER BY min_km ASC, id ASC')->fetchAll();
     $productRows = $pdo->query('SELECT * FROM products ORDER BY created_at ASC, name ASC')->fetchAll();
     $adminRow = $pdo->query('SELECT * FROM admins ORDER BY id ASC LIMIT 1')->fetch() ?: [];
+
+    // Muat atau seed kategori produk
+    $catRows = $pdo->query('SELECT name FROM categories ORDER BY sort_order ASC, id ASC')->fetchAll(PDO::FETCH_COLUMN);
+    if (empty($catRows)) {
+        $defaultsCats = get_default_store_data()['categories'];
+        foreach ($productRows as $pr) {
+            $cName = trim((string) ($pr['category'] ?? ''));
+            if ($cName !== '' && !in_array($cName, $defaultsCats, true)) {
+                $defaultsCats[] = $cName;
+            }
+        }
+        $stmtCatSeed = $pdo->prepare('INSERT IGNORE INTO categories (name, sort_order) VALUES (:name, :sort_order)');
+        foreach ($defaultsCats as $idx => $cName) {
+            $stmtCatSeed->execute([':name' => $cName, ':sort_order' => $idx + 1]);
+        }
+        $catRows = $defaultsCats;
+    }
 
     $defaults = get_default_store_data();
 
@@ -327,6 +352,7 @@ function load_store_data(): array
             'needs_car' => (bool) ($p['needs_car'] ?? false),
             'active' => (bool) ($p['active'] ?? true),
         ], $productRows),
+        'categories' => array_values(array_map('strval', $catRows)),
         'admin' => [
             'username' => (string) ($adminRow['username'] ?? $defaults['admin']['username']),
             'password_hash' => (string) ($adminRow['password_hash'] ?? $defaults['admin']['password_hash']),

@@ -5,7 +5,7 @@ require_once __DIR__ . '/../includes/auth.php';
 require_admin_auth();
 
 $store = load_store_data();
-$allowedTabs = ['dashboard', 'shipping', 'shop', 'products', 'orders', 'messages', 'account'];
+$allowedTabs = ['dashboard', 'shipping', 'shop', 'products', 'categories', 'orders', 'messages', 'account'];
 $tab = $_GET['tab'] ?? 'dashboard';
 if (!in_array($tab, $allowedTabs, true)) {
     $tab = 'dashboard';
@@ -15,14 +15,7 @@ $flashSuccess = $_SESSION['flash_success'] ?? '';
 $flashError = $_SESSION['flash_error'] ?? '';
 unset($_SESSION['flash_success'], $_SESSION['flash_error']);
 
-$categories = [
-    'Hand Bouquet',
-    'Flower Box',
-    'Standing Flower',
-    'Papan Bunga',
-    'Bunga Meja',
-    'Custom Arrangement',
-];
+$categories = $store['categories'] ?? [];
 
 // ============================================================================
 // HANDLE POST ACTIONS (CSRF PROTECTED)
@@ -360,6 +353,72 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         }
     }
 
+    // 10. Tambah / Edit Kategori Produk
+    elseif ($action === 'save_category') {
+        $catId = (int) ($_POST['category_id'] ?? 0);
+        $catName = trim((string) ($_POST['name'] ?? ''));
+        $sortOrder = max(0, (int) ($_POST['sort_order'] ?? 0));
+
+        if ($catName === '') {
+            $_SESSION['flash_error'] = 'Nama kategori wajib diisi.';
+        } else {
+            $pdo = get_db();
+            try {
+                $pdo->beginTransaction();
+                if ($catId > 0) {
+                    $oldStmt = $pdo->prepare('SELECT name FROM categories WHERE id = :id');
+                    $oldStmt->execute([':id' => $catId]);
+                    $oldName = (string) $oldStmt->fetchColumn();
+
+                    $updStmt = $pdo->prepare('UPDATE categories SET name = :name, sort_order = :sort_order WHERE id = :id');
+                    $updStmt->execute([':name' => $catName, ':sort_order' => $sortOrder, ':id' => $catId]);
+
+                    if ($oldName !== '' && $oldName !== $catName) {
+                        $syncProd = $pdo->prepare('UPDATE products SET category = :new_name WHERE category = :old_name');
+                        $syncProd->execute([':new_name' => $catName, ':old_name' => $oldName]);
+                    }
+                    $msg = 'Kategori "' . $catName . '" berhasil diperbarui.';
+                } else {
+                    $insStmt = $pdo->prepare('INSERT INTO categories (name, sort_order) VALUES (:name, :sort_order)');
+                    $insStmt->execute([':name' => $catName, ':sort_order' => $sortOrder]);
+                    $msg = 'Kategori baru "' . $catName . '" berhasil ditambahkan.';
+                }
+                $pdo->commit();
+                $_SESSION['flash_success'] = $msg;
+            } catch (Throwable $e) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                $_SESSION['flash_error'] = 'Gagal menyimpan kategori (pastikan nama kategori belum ada).';
+            }
+        }
+    }
+
+    // 11. Hapus Kategori Produk
+    elseif ($action === 'delete_category') {
+        $catId = (int) ($_POST['category_id'] ?? 0);
+        $pdo = get_db();
+        $stmtCat = $pdo->prepare('SELECT name FROM categories WHERE id = :id');
+        $stmtCat->execute([':id' => $catId]);
+        $catName = (string) $stmtCat->fetchColumn();
+
+        if ($catName === '') {
+            $_SESSION['flash_error'] = 'Kategori tidak ditemukan.';
+        } else {
+            $cntStmt = $pdo->prepare('SELECT COUNT(*) FROM products WHERE category = :name');
+            $cntStmt->execute([':name' => $catName]);
+            $usedCount = (int) $cntStmt->fetchColumn();
+
+            if ($usedCount > 0) {
+                $_SESSION['flash_error'] = 'Kategori "' . $catName . '" tidak dapat dihapus karena masih digunakan oleh ' . $usedCount . ' produk.';
+            } else {
+                $delStmt = $pdo->prepare('DELETE FROM categories WHERE id = :id');
+                $delStmt->execute([':id' => $catId]);
+                $_SESSION['flash_success'] = 'Kategori "' . $catName . '" berhasil dihapus.';
+            }
+        }
+    }
+
     header('Location: index.php?tab=' . urlencode($redirectTab));
     exit;
 }
@@ -404,6 +463,7 @@ $pageTitles = [
     'dashboard' => 'Dasbor Operasional & Pengiriman ' . $shop['brand_name'],
     'shipping' => 'Pengaturan Pengiriman & Tarif Jarak',
     'products' => 'Manajemen Katalog Produk',
+    'categories' => 'Manajemen Kategori Produk',
     'shop' => 'Profil & Kontak Toko',
     'orders' => 'Pengaturan Pemesanan & Pembayaran',
     'messages' => 'Pesan Masuk (Hubungi Kami)',
@@ -415,9 +475,18 @@ $contactMessages = get_db()->query('SELECT id, name, contact_info, message, is_r
 $unreadMessages = array_values(array_filter($contactMessages, static fn(array $m): bool => empty($m['is_read'])));
 $unreadCount = count($unreadMessages);
 
+$categoryRows = get_db()->query('
+    SELECT c.id, c.name, c.sort_order, COUNT(p.id) AS product_count
+    FROM categories c
+    LEFT JOIN products p ON p.category = c.name
+    GROUP BY c.id, c.name, c.sort_order
+    ORDER BY c.sort_order ASC, c.id ASC
+')->fetchAll();
+
 $productsJson = json_encode($products, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 $tiersJson = json_encode(array_values($tiers), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 $messagesJson = json_encode($contactMessages, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+$categoriesJson = json_encode($categoryRows, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -500,6 +569,7 @@ $messagesJson = json_encode($contactMessages, JSON_UNESCAPED_UNICODE | JSON_UNES
       $navItems = [
           ['id' => 'dashboard', 'label' => 'Dasbor Utama', 'icon' => 'layout-grid', 'chevron' => false, 'badge' => 0],
           ['id' => 'products', 'label' => 'Katalog Produk', 'icon' => 'shopping-bag', 'chevron' => true, 'badge' => 0],
+          ['id' => 'categories', 'label' => 'Kategori Produk', 'icon' => 'tags', 'chevron' => true, 'badge' => 0],
           ['id' => 'shipping', 'label' => 'Pengiriman & Ongkir', 'icon' => 'truck', 'chevron' => true, 'badge' => 0],
           ['id' => 'orders', 'label' => 'Pemesanan & Bayar', 'icon' => 'credit-card', 'chevron' => true, 'badge' => 0],
           ['id' => 'messages', 'label' => 'Pesan Hubungi Kami', 'icon' => 'inbox', 'chevron' => false, 'badge' => $unreadCount],
@@ -1476,6 +1546,57 @@ $messagesJson = json_encode($contactMessages, JSON_UNESCAPED_UNICODE | JSON_UNES
           </div>
         </div>
 
+      <?php elseif ($tab === 'categories'): ?>
+        <!-- ================================================================= -->
+        <!-- TAB MANAJEMEN KATEGORI PRODUK (DATATABLE + MODAL CRUD)            -->
+        <!-- ================================================================= -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div class="px-6 py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Manajemen Kategori Produk</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Tambah, ubah nama, atau hapus kategori produk. Perubahan nama kategori otomatis memperbarui produk terkait.</p>
+            </div>
+            <button type="button" onclick="openCategoryModal()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors shrink-0">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Tambah Kategori</span>
+            </button>
+          </div>
+
+          <div class="px-6 py-3.5 bg-slate-50/70 border-b border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div class="relative sm:w-72">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input id="cat-search" type="text" placeholder="Cari nama kategori..." class="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" />
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs text-slate-500">Tampilkan:</span>
+              <select id="cat-per-page" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm text-slate-700">
+                <option value="10" selected>10 / hal</option>
+                <option value="5">5 / hal</option>
+                <option value="25">25 / hal</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-white">
+                  <th class="py-3.5 px-6 sortable-th" data-cat-sort="sort_order">Urutan <span class="cat-sort-icon" data-for="sort_order">↕</span></th>
+                  <th class="py-3.5 px-4 sortable-th" data-cat-sort="name">Nama Kategori <span class="cat-sort-icon" data-for="name">↕</span></th>
+                  <th class="py-3.5 px-4 sortable-th" data-cat-sort="product_count">Jumlah Produk <span class="cat-sort-icon" data-for="product_count">↕</span></th>
+                  <th class="py-3.5 px-6 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="cat-table-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+
+          <div class="px-6 py-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-500">
+            <p id="cat-table-info">Menampilkan 0 kategori</p>
+            <div id="cat-pagination" class="flex items-center gap-1.5 flex-wrap"></div>
+          </div>
+        </div>
+
       <?php elseif ($tab === 'account'): ?>
         <!-- ================================================================= -->
         <!-- TAB 6: AKUN ADMIN                                                 -->
@@ -1721,6 +1842,47 @@ $messagesJson = json_encode($contactMessages, JSON_UNESCAPED_UNICODE | JSON_UNES
     </div>
   </div>
 
+  <!-- ===================================================================== -->
+  <!-- MODAL TAMBAH / EDIT KATEGORI PRODUK                                   -->
+  <!-- ===================================================================== -->
+  <div id="category-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs" role="dialog" aria-modal="true">
+    <div class="bg-white rounded-2xl w-full max-w-md shadow-xl border border-slate-200 overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 id="cat-modal-title" class="text-base font-bold text-slate-900">Tambah Kategori Baru</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Kategori akan tampil di form produk &amp; filter katalog website.</p>
+        </div>
+        <button type="button" onclick="closeCategoryModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form method="POST" action="index.php?tab=categories" class="p-6 space-y-4">
+        <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>" />
+        <input type="hidden" name="action" value="save_category" />
+        <input type="hidden" name="redirect_tab" value="categories" />
+        <input type="hidden" id="cm-id" name="category_id" value="" />
+
+        <div>
+          <label for="cm-name" class="block text-xs font-semibold text-slate-700 mb-1.5">Nama Kategori *</label>
+          <input id="cm-name" type="text" name="name" required placeholder="Contoh: Buket Wisuda" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" />
+        </div>
+
+        <div>
+          <label for="cm-order" class="block text-xs font-semibold text-slate-700 mb-1.5">Urutan Tampil</label>
+          <input id="cm-order" type="number" min="0" name="sort_order" value="0" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" />
+        </div>
+
+        <div class="pt-4 border-t border-slate-100 flex items-center justify-end gap-2.5">
+          <button type="button" onclick="closeCategoryModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold">Batal</button>
+          <button type="submit" id="cm-submit-btn" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm">
+            <i data-lucide="save" class="w-4 h-4"></i>
+            <span>Simpan Kategori</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Hidden Delete Form (disubmit via SweetAlert2 konfirmasi) -->
   <form id="global-delete-form" method="POST" action="index.php" class="hidden">
     <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>" />
@@ -1729,6 +1891,7 @@ $messagesJson = json_encode($contactMessages, JSON_UNESCAPED_UNICODE | JSON_UNES
     <input type="hidden" id="del-product-id" name="product_id" value="" />
     <input type="hidden" id="del-tier-index" name="tier_index" value="" />
     <input type="hidden" id="del-message-id" name="message_id" value="" />
+    <input type="hidden" id="del-category-id" name="category_id" value="" />
   </form>
 
   <script>
@@ -1737,6 +1900,7 @@ $messagesJson = json_encode($contactMessages, JSON_UNESCAPED_UNICODE | JSON_UNES
     const ALL_PRODUCTS = <?= $productsJson ?>;
     const ALL_TIERS = <?= $tiersJson ?>;
     const ALL_MESSAGES = <?= $messagesJson ?>;
+    const ALL_CATEGORIES = <?= $categoriesJson ?>;
 
     function formatRupiah(num) {
       return 'Rp' + Number(num || 0).toLocaleString('id-ID');
@@ -1950,10 +2114,152 @@ $messagesJson = json_encode($contactMessages, JSON_UNESCAPED_UNICODE | JSON_UNES
         closeProductModal();
         closeTierModal();
         closeMessageModal();
+        closeCategoryModal();
         setProfileDropdown(false);
         setNotifDropdown(false);
       }
     });
+
+    // =========================================================================
+    // MODAL & DATATABLE MANAJEMEN KATEGORI PRODUK
+    // =========================================================================
+    const categoryModal = document.getElementById('category-modal');
+
+    function openCategoryModal(catId = null) {
+      const cat = catId ? ALL_CATEGORIES.find((c) => Number(c.id) === Number(catId)) : null;
+      document.getElementById('cat-modal-title').textContent = cat ? 'Edit Kategori Produk' : 'Tambah Kategori Baru';
+      document.getElementById('cm-submit-btn').querySelector('span').textContent = cat ? 'Simpan Perubahan' : 'Tambah Kategori';
+
+      document.getElementById('cm-id').value = cat ? String(cat.id) : '';
+      document.getElementById('cm-name').value = cat ? cat.name : '';
+      document.getElementById('cm-order').value = cat ? String(cat.sort_order) : String(ALL_CATEGORIES.length + 1);
+
+      categoryModal.classList.remove('hidden');
+      categoryModal.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeCategoryModal() {
+      if (!categoryModal) return;
+      categoryModal.classList.add('hidden');
+      categoryModal.classList.remove('flex');
+      document.body.style.overflow = '';
+    }
+
+    if (categoryModal) {
+      categoryModal.addEventListener('click', (e) => { if (e.target === categoryModal) closeCategoryModal(); });
+    }
+
+    function confirmDeleteCategory(catId, catName) {
+      Swal.fire({
+        title: 'Hapus Kategori?',
+        html: `Kategori <strong>${escapeHtml(catName)}</strong> akan dihapus.`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#E11D48',
+        cancelButtonColor: '#64748B',
+        confirmButtonText: 'Ya, Hapus',
+        cancelButtonText: 'Batal',
+      }).then((result) => {
+        if (result.isConfirmed) {
+          document.getElementById('del-action').value = 'delete_category';
+          document.getElementById('del-redirect').value = 'categories';
+          document.getElementById('del-product-id').value = '';
+          document.getElementById('del-tier-index').value = '';
+          document.getElementById('del-message-id').value = '';
+          document.getElementById('del-category-id').value = String(catId);
+          document.getElementById('global-delete-form').submit();
+        }
+      });
+    }
+
+    const catTbody = document.getElementById('cat-table-body');
+    if (catTbody) {
+      const cState = { search: '', sortBy: 'sort_order', sortDir: 'asc', page: 1, perPage: 10 };
+      const cSearch = document.getElementById('cat-search');
+      const cPerPage = document.getElementById('cat-per-page');
+      const cInfo = document.getElementById('cat-table-info');
+      const cPag = document.getElementById('cat-pagination');
+
+      function renderCategoryTable() {
+        const q = cState.search.trim().toLowerCase();
+        let rows = ALL_CATEGORIES.filter((c) => q === '' || String(c.name).toLowerCase().includes(q));
+
+        rows.sort((a, b) => {
+          let va = a[cState.sortBy];
+          let vb = b[cState.sortBy];
+          if (cState.sortBy === 'sort_order' || cState.sortBy === 'product_count') {
+            va = Number(va || 0);
+            vb = Number(vb || 0);
+          } else {
+            va = String(va || '').toLowerCase();
+            vb = String(vb || '').toLowerCase();
+          }
+          if (va < vb) return cState.sortDir === 'asc' ? -1 : 1;
+          if (va > vb) return cState.sortDir === 'asc' ? 1 : -1;
+          return 0;
+        });
+
+        document.querySelectorAll('.cat-sort-icon').forEach((icon) => {
+          if (icon.dataset.for === cState.sortBy) {
+            icon.textContent = cState.sortDir === 'asc' ? '▲' : '▼';
+            icon.classList.add('text-emerald-600');
+          } else {
+            icon.textContent = '↕';
+            icon.classList.remove('text-emerald-600');
+          }
+        });
+
+        const total = rows.length;
+        const totalPages = Math.max(1, Math.ceil(total / cState.perPage));
+        if (cState.page > totalPages) cState.page = totalPages;
+        const startIdx = (cState.page - 1) * cState.perPage;
+        const pageRows = rows.slice(startIdx, startIdx + cState.perPage);
+
+        if (pageRows.length === 0) {
+          catTbody.innerHTML = `<tr><td colspan="4" class="py-10 px-6 text-center text-slate-400 text-sm">Tidak ada kategori yang cocok.</td></tr>`;
+          cInfo.textContent = 'Menampilkan 0 kategori';
+        } else {
+          catTbody.innerHTML = pageRows.map((c) => `
+            <tr class="hover:bg-slate-50/70 transition-colors">
+              <td class="py-3.5 px-6 text-slate-500 font-semibold">${Number(c.sort_order)}</td>
+              <td class="py-3.5 px-4 font-semibold text-slate-800">${escapeHtml(c.name)}</td>
+              <td class="py-3.5 px-4">
+                <span class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">${Number(c.product_count)} produk</span>
+              </td>
+              <td class="py-3.5 px-6 text-right whitespace-nowrap">
+                <button type="button" onclick="openCategoryModal(${Number(c.id)})" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i> Edit
+                </button>
+                <button type="button" onclick="confirmDeleteCategory(${Number(c.id)}, '${escapeHtml(c.name)}')" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold ml-1 transition-colors">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Hapus
+                </button>
+              </td>
+            </tr>
+          `).join('');
+          cInfo.textContent = `Menampilkan ${startIdx + 1}–${Math.min(startIdx + cState.perPage, total)} dari ${total} kategori`;
+        }
+
+        renderPagination(cPag, cState.page, totalPages, (nextPage) => {
+          cState.page = nextPage;
+          renderCategoryTable();
+        });
+        lucide.createIcons();
+      }
+
+      cSearch.addEventListener('input', () => { cState.search = cSearch.value; cState.page = 1; renderCategoryTable(); });
+      cPerPage.addEventListener('change', () => { cState.perPage = Number(cPerPage.value); cState.page = 1; renderCategoryTable(); });
+      document.querySelectorAll('[data-cat-sort]').forEach((th) => {
+        th.addEventListener('click', () => {
+          const field = th.dataset.catSort;
+          if (cState.sortBy === field) cState.sortDir = cState.sortDir === 'asc' ? 'desc' : 'asc';
+          else { cState.sortBy = field; cState.sortDir = 'asc'; }
+          renderCategoryTable();
+        });
+      });
+
+      renderCategoryTable();
+    }
 
     // =========================================================================
     // NOTIFICATION DROPDOWN (BELL TOP NAV)
