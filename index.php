@@ -597,8 +597,8 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
                 <input id="modal-address-detail" type="text" placeholder="Nama jalan, nomor rumah, patokan..." class="w-full px-3.5 py-2 rounded-xl border border-sage/30 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-sage" />
               </div>
               <div>
-                <label for="modal-distance-pp-input" class="block text-[11px] font-semibold text-forest mb-1">Jarak PP (km) — Otomatis / Manual</label>
-                <input id="modal-distance-pp-input" type="number" step="0.5" min="1" max="150" value="10" class="w-full px-3.5 py-2 rounded-xl border border-sage/30 bg-white text-xs font-semibold text-forest focus:outline-none focus:ring-2 focus:ring-sage" />
+                <label for="modal-distance-pp-input" class="block text-[11px] font-semibold text-forest mb-1">Jarak PP (km) — Otomatis dari Peta</label>
+                <input id="modal-distance-pp-input" type="text" readonly tabindex="-1" value="10" class="w-full px-3.5 py-2 rounded-xl border border-sage/25 bg-cream/70 text-xs font-semibold text-forest/80 cursor-not-allowed select-none focus:outline-none" />
               </div>
             </div>
           </div>
@@ -940,7 +940,6 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
       recalculateOrderModal(false);
     });
     modalQtyInput.addEventListener('input', () => recalculateOrderModal(false));
-    modalDistPpInput.addEventListener('input', () => recalculateOrderModal(false));
     [modalNoteInput, modalAddrDetail].forEach((el) => {
       el.addEventListener('input', () => { modalWaBtn.href = createWhatsAppUrl(buildWhatsAppOrderMessage()); });
     });
