@@ -100,6 +100,7 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
     };
   </script>
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <!-- Leaflet Maps (untuk memilih titik lokasi tujuan pengiriman di popup produk) -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -1588,7 +1589,18 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
       if (!validInfo) ok = false;
       setErr('error-message', msg.length < 10 ? 'Pesan minimal 10 karakter.' : '');
       if (msg.length < 10) ok = false;
-      if (!ok) return;
+      if (!ok) {
+        if (typeof Swal !== 'undefined') {
+          Swal.fire({
+            icon: 'warning',
+            title: 'Data Belum Lengkap',
+            text: 'Mohon periksa kembali nama, kontak, dan pesan Anda (minimal 10 karakter).',
+            confirmButtonColor: '#263B32',
+            confirmButtonText: 'OK',
+          });
+        }
+        return;
+      }
 
       submitBtn.disabled = true;
       submitBtn.querySelector('span').textContent = 'Mengirim...';
@@ -1604,12 +1616,42 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
           throw new Error(data.message || 'Gagal mengirim pesan.');
         }
 
-        document.getElementById('form-feedback-title').textContent = data.message || 'Pesan Anda berhasil terkirim!';
-        document.getElementById('form-wa-link').href = createWhatsAppUrl(`Halo ${BUSINESS_CONFIG.brandName},\nNama: ${name}\nKontak: ${info}\nPesan: ${msg}`);
-        feedbackEl.classList.remove('hidden');
+        const waUrl = createWhatsAppUrl(`Halo ${BUSINESS_CONFIG.brandName},\nNama: ${name}\nKontak: ${info}\nPesan: ${msg}`);
+        if (feedbackEl) feedbackEl.classList.add('hidden');
         e.target.reset();
+
+        if (typeof Swal !== 'undefined') {
+          const result = await Swal.fire({
+            icon: 'success',
+            title: 'Pesan Terkirim!',
+            text: data.message || 'Terima kasih, pesan Anda sudah kami terima.',
+            confirmButtonColor: '#263B32',
+            confirmButtonText: 'Tutup',
+            showCancelButton: true,
+            cancelButtonColor: '#E98D83',
+            cancelButtonText: 'Chat via WhatsApp',
+          });
+          if (result.dismiss === Swal.DismissReason.cancel) {
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
+          }
+        } else {
+          document.getElementById('form-feedback-title').textContent = data.message || 'Pesan Anda berhasil terkirim!';
+          document.getElementById('form-wa-link').href = waUrl;
+          feedbackEl.classList.remove('hidden');
+        }
       } catch (err) {
-        setErr('error-message', err.message || 'Gagal mengirim pesan. Silakan coba lagi.');
+        const errMsg = err.message || 'Gagal mengirim pesan. Silakan coba lagi.';
+        if (typeof Swal !== 'undefined') {
+          Swal.fire({
+            icon: 'error',
+            title: 'Gagal Mengirim Pesan',
+            text: errMsg,
+            confirmButtonColor: '#263B32',
+            confirmButtonText: 'Tutup',
+          });
+        } else {
+          setErr('error-message', errMsg);
+        }
       } finally {
         submitBtn.disabled = false;
         submitBtn.querySelector('span').textContent = 'Kirim Pesan';
