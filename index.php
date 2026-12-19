@@ -1,0 +1,999 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/includes/storage.php';
+
+$store = load_store_data();
+$shop = $store['shop'];
+$shipping = $store['shipping'];
+$orders = $store['order_settings'];
+
+// Hanya produk aktif yang ditampilkan ke pengunjung
+$activeProducts = array_values(array_filter(
+    $store['products'] ?? [],
+    static fn(array $p): bool => !empty($p['active'])
+));
+
+$waBase = 'https://wa.me/' . rawurlencode((string) $shop['whatsapp']);
+$waDefaultHref = $waBase . '?text=' . rawurlencode((string) ($orders['wa_greeting'] ?? 'Halo, saya ingin memesan karangan bunga.'));
+
+// Siapkan payload produk & shipping untuk JavaScript secara aman
+$productsJson = json_encode(array_map(static function (array $p): array {
+    $badge = (string) ($p['badge'] ?? '');
+    $badgeStyle = match (strtolower($badge)) {
+        'best seller' => 'bg-coral text-white',
+        'new' => 'bg-sage text-white',
+        'popular' => 'bg-butter text-forest',
+        default => 'bg-forest text-ivory',
+    };
+    return [
+        'id' => (string) $p['id'],
+        'name' => (string) $p['name'],
+        'category' => (string) $p['category'],
+        'price' => (int) $p['price'],
+        'priceFormatted' => format_rupiah((int) $p['price']),
+        'badge' => $badge,
+        'badgeStyle' => $badgeStyle,
+        'image' => (string) $p['image'],
+        'description' => (string) ($p['description'] ?? ''),
+        'featured' => !empty($p['featured']),
+        'needsCar' => !empty($p['needs_car']),
+    ];
+}, $activeProducts), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+$shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+?>
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><?= e($shop['brand_name']) ?> — Toko Karangan Bunga &amp; <?= e($shop['tagline']) ?></title>
+  <meta name="description" content="<?= e($shop['brand_name']) ?> menghadirkan rangkaian bunga segar berkualitas: Hand Bouquet, Flower Box, Standing Flower, Papan Bunga, dan Custom Arrangement untuk setiap momen spesial." />
+
+  <!-- Favicon Placeholder -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%238FAF8B'/%3E%3Ccircle cx='32' cy='22' r='8' fill='%23FFFDF8'/%3E%3Ccircle cx='42' cy='30' r='8' fill='%23F4C7C3'/%3E%3Ccircle cx='38' cy='42' r='8' fill='%23FFFDF8'/%3E%3Ccircle cx='26' cy='42' r='8' fill='%23F4C7C3'/%3E%3Ccircle cx='22' cy='30' r='8' fill='%23FFFDF8'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23F7DFA0'/%3E%3C/svg%3E" />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            sage: { DEFAULT: '#8FAF8B', dark: '#759671', light: '#EBF2EA', soft: '#F3F7F2' },
+            blush: { DEFAULT: '#F4C7C3', light: '#FDF1F0', soft: '#F9DCD9' },
+            coral: { DEFAULT: '#E98D83', dark: '#D8776C' },
+            ivory: '#FFFDF8',
+            forest: '#263B32',
+            muted: '#7A817B',
+            butter: { DEFAULT: '#F7DFA0', light: '#FDF6E2' },
+          },
+          fontFamily: {
+            serif: ['"Playfair Display"', 'Georgia', 'serif'],
+            sans: ['"DM Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          boxShadow: {
+            soft: '0 10px 30px -10px rgba(38, 59, 50, 0.08)',
+            card: '0 6px 24px -6px rgba(38, 59, 50, 0.07)',
+            float: '0 18px 40px -12px rgba(38, 59, 50, 0.14)',
+          },
+        },
+      },
+    };
+  </script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Leaflet Maps (untuk memilih titik lokasi tujuan pengiriman di popup produk) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    html { scroll-behavior: smooth; }
+    body { background-color: #FFFDF8; color: #263B32; font-family: 'DM Sans', system-ui, sans-serif; overflow-x: hidden; }
+    .reveal { opacity: 0; transform: translateY(20px); transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1); }
+    .reveal.is-visible { opacity: 1; transform: translateY(0); }
+    .faq-content { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.3s ease; }
+    .faq-item[data-open="true"] .faq-content { grid-template-rows: 1fr; }
+    .faq-item[data-open="true"] .faq-chevron { transform: rotate(180deg); }
+    .faq-inner { overflow: hidden; }
+  </style>
+</head>
+<body class="bg-ivory text-forest antialiased selection:bg-blush/50 selection:text-forest">
+
+  <?php if (!empty($shop['announcement_enabled']) && trim((string) $shop['announcement_text']) !== ''): ?>
+  <!-- A. ANNOUNCEMENT BAR -->
+  <div id="announcement-bar" class="bg-forest text-ivory text-xs sm:text-sm py-2.5 px-4 relative z-50">
+    <div class="max-w-7xl mx-auto flex items-center justify-center gap-2 text-center pr-7">
+      <span class="inline-flex items-center gap-1.5 font-medium tracking-wide">
+        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-butter shrink-0"></i>
+        <span><?= e($shop['announcement_text']) ?></span>
+      </span>
+      <button id="close-announcement" type="button" aria-label="Tutup pengumuman" class="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-ivory/70 hover:text-ivory hover:bg-white/10 transition-colors">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </div>
+  <?php endif; ?>
+
+  <!-- B. HEADER & NAVIGASI -->
+  <header id="site-header" class="sticky top-0 z-40 bg-ivory/90 backdrop-blur-md border-b border-sage/15 transition-shadow duration-300">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between py-3.5">
+        <a href="#home" class="flex items-center gap-2.5 group focus:outline-none">
+          <span class="w-10 h-10 rounded-2xl bg-sage-light border border-sage/30 flex items-center justify-center text-sage-dark group-hover:bg-sage group-hover:text-white transition-colors duration-300">
+            <i data-lucide="flower-2" class="w-5 h-5"></i>
+          </span>
+          <div class="leading-tight">
+            <span class="block font-serif text-xl font-semibold tracking-tight text-forest"><?= e($shop['brand_name']) ?></span>
+            <span class="block text-[11px] uppercase tracking-[0.18em] text-muted"><?= e($shop['tagline']) ?></span>
+          </div>
+        </a>
+
+        <nav aria-label="Navigasi Utama" class="hidden lg:flex items-center gap-7 text-sm font-medium text-forest/85">
+          <a href="#home" class="hover:text-sage-dark transition-colors">Home</a>
+          <a href="#katalog" class="hover:text-sage-dark transition-colors">Katalog</a>
+          <a href="#kontak" class="hover:text-sage-dark transition-colors">Kontak</a>
+        </nav>
+
+        <div class="flex items-center gap-2.5">
+          <a href="admin/login.php" class="hidden sm:inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white hover:bg-sage-soft text-forest border border-sage/35 text-sm font-semibold transition-colors">
+            <i data-lucide="log-in" class="w-4 h-4 text-sage-dark"></i>
+            <span>Login</span>
+          </a>
+          <a href="<?= e($waDefaultHref) ?>" target="_blank" rel="noopener noreferrer" class="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-coral hover:bg-coral-dark text-white text-sm font-semibold shadow-sm hover:shadow-md transition-all">
+            <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+            <span>Pesan Sekarang</span>
+          </a>
+
+          <button id="mobile-menu-btn" type="button" aria-label="Buka menu navigasi" aria-expanded="false" aria-controls="mobile-menu" class="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-xl border border-sage/25 bg-white text-forest hover:bg-sage-soft transition-colors">
+            <i id="menu-icon-open" data-lucide="menu" class="w-5 h-5"></i>
+            <i id="menu-icon-close" data-lucide="x" class="w-5 h-5 hidden"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="mobile-menu" class="lg:hidden hidden border-t border-sage/15 bg-ivory/98 backdrop-blur-md">
+      <nav aria-label="Navigasi Mobile" class="max-w-7xl mx-auto px-4 pt-3 pb-6 flex flex-col gap-1">
+        <a href="#home" class="mobile-nav-link px-4 py-3 rounded-xl text-sm font-medium text-forest hover:bg-sage-soft">Home</a>
+        <a href="#katalog" class="mobile-nav-link px-4 py-3 rounded-xl text-sm font-medium text-forest hover:bg-sage-soft">Katalog</a>
+        <a href="#kontak" class="mobile-nav-link px-4 py-3 rounded-xl text-sm font-medium text-forest hover:bg-sage-soft">Kontak</a>
+        <div class="pt-3 mt-2 border-t border-sage/15 space-y-2">
+          <a href="admin/login.php" class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-white hover:bg-sage-soft text-forest border border-sage/35 text-sm font-semibold">
+            <i data-lucide="log-in" class="w-4 h-4 text-sage-dark"></i>
+            <span>Login Admin</span>
+          </a>
+          <a href="<?= e($waDefaultHref) ?>" target="_blank" rel="noopener noreferrer" class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-coral hover:bg-coral-dark text-white text-sm font-semibold">
+            <i data-lucide="message-circle" class="w-4 h-4"></i>
+            <span>Pesan Sekarang via WhatsApp</span>
+          </a>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- C. HERO SECTION -->
+    <section id="home" class="relative overflow-hidden pt-10 pb-16 sm:pt-14 sm:pb-24 lg:pt-16 lg:pb-28">
+      <div aria-hidden="true" class="pointer-events-none absolute -top-24 -right-24 w-96 h-96 rounded-full bg-blush/30 blur-3xl"></div>
+      <div aria-hidden="true" class="pointer-events-none absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-sage/20 blur-3xl"></div>
+
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
+        <div class="grid lg:grid-cols-12 gap-12 lg:gap-10 items-center">
+          <div class="lg:col-span-6 space-y-7">
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-blush-light border border-blush text-forest text-xs font-semibold tracking-[0.16em] uppercase">
+              <span class="w-2 h-2 rounded-full bg-coral"></span>
+              <span>BLOOM WITH HAPPINESS</span>
+            </div>
+
+            <h1 class="font-serif text-4xl sm:text-5xl lg:text-[3.45rem] font-semibold text-forest leading-[1.15] tracking-tight">
+              Sampaikan Perasaanmu, Lewat Indahnya Rangkaian Bunga.
+            </h1>
+
+            <p class="text-base sm:text-lg text-muted leading-relaxed max-w-xl">
+              Setiap bunga punya cerita. Kami merangkainya dengan sepenuh hati untuk menemani momen spesial, menyampaikan perhatian, dan menghadirkan senyum bagi orang tersayang.
+            </p>
+
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 pt-1">
+              <a href="#katalog" class="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-forest hover:bg-forest/90 text-ivory text-sm sm:text-base font-semibold shadow-soft hover:shadow-float transition-all">
+                <span>Jelajahi Katalog</span>
+                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+              </a>
+              <a href="<?= e($waDefaultHref) ?>" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-white hover:bg-sage-soft text-forest border border-sage/40 text-sm sm:text-base font-semibold shadow-sm transition-all">
+                <i data-lucide="message-circle" class="w-4 h-4 text-sage-dark"></i>
+                <span>Konsultasi via WhatsApp</span>
+              </a>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-5 border-t border-sage/20">
+              <div class="flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded-full bg-sage-light text-sage-dark flex items-center justify-center shrink-0"><i data-lucide="flower" class="w-4 h-4"></i></span>
+                <span class="text-sm font-medium text-forest">Fresh flowers, every day.</span>
+              </div>
+              <div class="flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded-full bg-blush-light text-coral-dark flex items-center justify-center shrink-0"><i data-lucide="heart" class="w-4 h-4"></i></span>
+                <span class="text-sm font-medium text-forest">Dibuat dengan sepenuh hati.</span>
+              </div>
+              <div class="flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded-full bg-butter-light text-forest flex items-center justify-center shrink-0"><i data-lucide="truck" class="w-4 h-4"></i></span>
+                <span class="text-sm font-medium text-forest">Pengiriman aman &amp; tepat waktu.</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-6 relative">
+            <div class="relative mx-auto max-w-lg lg:max-w-none">
+              <div class="relative rounded-[2rem] overflow-hidden shadow-float border-4 border-white bg-sage-soft aspect-[4/5] sm:aspect-[5/5] lg:w-[86%] ml-auto">
+                <img src="https://images.unsplash.com/photo-1654672058458-b4acb0d7eb2c?auto=format&fit=crop&w=1000&q=85" alt="Rangkaian buket bunga segar dari <?= e($shop['brand_name']) ?>" class="w-full h-full object-cover" />
+              </div>
+              <div class="hidden sm:block absolute -bottom-6 left-0 w-44 md:w-52 rounded-3xl overflow-hidden shadow-float border-4 border-white bg-blush-light aspect-[4/5]">
+                <img src="https://images.unsplash.com/photo-1629386255808-c3ceb405173c?auto=format&fit=crop&w=600&q=80" alt="Buket bunga matahari segar yang ceria" class="w-full h-full object-cover" />
+              </div>
+              <div class="absolute top-6 left-2 sm:left-0 lg:-left-2 bg-white/95 backdrop-blur-sm px-4 py-3 rounded-2xl shadow-card border border-blush/50 flex items-center gap-3">
+                <span class="w-9 h-9 rounded-full bg-blush-light text-coral-dark flex items-center justify-center"><i data-lucide="heart" class="w-4 h-4 fill-coral/30"></i></span>
+                <div class="leading-tight">
+                  <p class="text-xs font-semibold text-forest">Made with Love</p>
+                  <p class="text-[11px] text-muted">Handcrafted by Florist</p>
+                </div>
+              </div>
+              <?php if (!empty($orders['free_greeting_card'])): ?>
+              <div class="absolute bottom-5 right-4 sm:-bottom-4 sm:right-6 bg-white/95 backdrop-blur-sm px-4 py-3 rounded-2xl shadow-card border border-sage/30 flex items-center gap-3">
+                <span class="w-9 h-9 rounded-full bg-sage-light text-sage-dark flex items-center justify-center"><i data-lucide="gift" class="w-4 h-4"></i></span>
+                <div class="leading-tight">
+                  <p class="text-xs font-semibold text-forest">Gratis Kartu Ucapan</p>
+                  <p class="text-[11px] text-muted">Setiap Pemesanan</p>
+                </div>
+              </div>
+              <?php endif; ?>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- E. KATALOG PRODUK UNGGULAN (DINAMIS DARI ADMIN) -->
+    <section id="katalog" class="py-16 sm:py-24 bg-ivory">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 reveal">
+          <div class="max-w-xl">
+            <span class="text-xs font-semibold uppercase tracking-[0.18em] text-coral-dark">Katalog Unggulan</span>
+            <h2 class="mt-2 font-serif text-3xl sm:text-4xl font-semibold text-forest">Favorit yang Selalu Berkesan</h2>
+            <p class="mt-2.5 text-muted text-base">Daftar produk dan harga diperbarui langsung dari panel admin kami.</p>
+          </div>
+
+          <div id="catalog-filters" class="flex flex-wrap gap-2">
+            <button type="button" data-filter="all" class="filter-btn px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-forest text-ivory transition-colors">Semua</button>
+            <button type="button" data-filter="Hand Bouquet" class="filter-btn px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-forest border border-sage/25 hover:bg-sage-soft transition-colors">Hand Bouquet</button>
+            <button type="button" data-filter="Flower Box" class="filter-btn px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-forest border border-sage/25 hover:bg-sage-soft transition-colors">Flower Box</button>
+            <button type="button" data-filter="Standing Flower" class="filter-btn px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-forest border border-sage/25 hover:bg-sage-soft transition-colors">Standing Flower</button>
+            <button type="button" data-filter="Papan Bunga" class="filter-btn px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-forest border border-sage/25 hover:bg-sage-soft transition-colors">Papan Bunga</button>
+            <button type="button" data-filter="Bunga Meja" class="filter-btn px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-forest border border-sage/25 hover:bg-sage-soft transition-colors">Bunga Meja</button>
+            <button type="button" data-filter="Custom Arrangement" class="filter-btn px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-forest border border-sage/25 hover:bg-sage-soft transition-colors">Custom</button>
+          </div>
+        </div>
+
+        <div id="catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7"></div>
+
+        <div class="mt-12 text-center reveal">
+          <button id="toggle-all-products" type="button" class="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-white hover:bg-sage-soft text-forest border border-sage/40 text-sm font-semibold shadow-sm transition-all">
+            <span id="toggle-all-label">Lihat Semua Produk</span>
+            <i id="toggle-all-icon" data-lucide="chevron-down" class="w-4 h-4 transition-transform"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- M. KONTAK & LOKASI (DINAMIS DARI ADMIN) -->
+    <section id="kontak" class="py-16 sm:py-24 bg-sage-soft border-t border-sage/15">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center max-w-2xl mx-auto mb-12 reveal">
+          <span class="text-xs font-semibold uppercase tracking-[0.18em] text-sage-dark">Hubungi Kami</span>
+          <h2 class="mt-2 font-serif text-3xl sm:text-4xl font-semibold text-forest">Kami Siap Membantu Momen Spesialmu</h2>
+        </div>
+
+        <div class="grid lg:grid-cols-12 gap-8 items-start">
+          <div class="lg:col-span-6 space-y-6 reveal">
+            <div class="bg-white rounded-3xl p-7 sm:p-8 border border-sage/20 shadow-card space-y-5">
+              <h3 class="font-serif text-2xl font-semibold text-forest">Informasi Toko</h3>
+              <div class="space-y-4 text-sm">
+                <div class="flex items-start gap-3.5">
+                  <span class="w-10 h-10 rounded-2xl bg-sage-light text-sage-dark flex items-center justify-center shrink-0"><i data-lucide="phone" class="w-4 h-4"></i></span>
+                  <div><p class="text-xs text-muted">WhatsApp</p><p class="font-semibold text-forest"><?= e($shop['whatsapp_display']) ?></p></div>
+                </div>
+                <div class="flex items-start gap-3.5">
+                  <span class="w-10 h-10 rounded-2xl bg-blush-light text-coral-dark flex items-center justify-center shrink-0"><i data-lucide="instagram" class="w-4 h-4"></i></span>
+                  <div><p class="text-xs text-muted">Instagram</p><a href="<?= e($shop['instagram_url']) ?>" target="_blank" rel="noopener noreferrer" class="font-semibold text-forest hover:text-coral-dark"><?= e($shop['instagram']) ?></a></div>
+                </div>
+                <div class="flex items-start gap-3.5">
+                  <span class="w-10 h-10 rounded-2xl bg-butter-light text-forest flex items-center justify-center shrink-0"><i data-lucide="mail" class="w-4 h-4"></i></span>
+                  <div><p class="text-xs text-muted">Email</p><a href="mailto:<?= e($shop['email']) ?>" class="font-semibold text-forest hover:text-sage-dark"><?= e($shop['email']) ?></a></div>
+                </div>
+                <div class="flex items-start gap-3.5">
+                  <span class="w-10 h-10 rounded-2xl bg-sage-light text-sage-dark flex items-center justify-center shrink-0"><i data-lucide="map-pin" class="w-4 h-4"></i></span>
+                  <div><p class="text-xs text-muted">Alamat Toko</p><p class="font-semibold text-forest"><?= e($shop['address']) ?></p></div>
+                </div>
+                <div class="flex items-start gap-3.5">
+                  <span class="w-10 h-10 rounded-2xl bg-blush-light text-coral-dark flex items-center justify-center shrink-0"><i data-lucide="clock" class="w-4 h-4"></i></span>
+                  <div><p class="text-xs text-muted">Jam Operasional</p><p class="font-semibold text-forest"><?= e($shop['operating_hours']) ?></p></div>
+                </div>
+              </div>
+            </div>
+
+            <?php if (!empty($shop['maps_embed_url'])): ?>
+            <div class="rounded-3xl overflow-hidden border border-sage/20 shadow-card bg-white h-60">
+              <iframe title="Peta Lokasi <?= e($shop['brand_name']) ?>" src="<?= e($shop['maps_embed_url']) ?>" loading="lazy" referrerpolicy="no-referrer-when-downgrade" class="w-full h-full border-0"></iframe>
+            </div>
+            <?php endif; ?>
+          </div>
+
+          <div class="lg:col-span-6 reveal">
+            <div class="bg-white rounded-3xl p-7 sm:p-9 border border-sage/20 shadow-card">
+              <h3 class="font-serif text-2xl font-semibold text-forest">Kirim Pesan Cepat</h3>
+              <p class="mt-1.5 text-sm text-muted">Isi form berikut untuk menyiapkan detail pertanyaan atau pesanan Anda ke WhatsApp.</p>
+
+              <form id="contact-form" class="mt-6 space-y-5" novalidate>
+                <div>
+                  <label for="contact-name" class="block text-sm font-medium text-forest mb-1.5">Nama Lengkap <span class="text-coral-dark">*</span></label>
+                  <input id="contact-name" type="text" required placeholder="Contoh: Dinda Maharani" class="w-full px-4 py-3 rounded-2xl border border-sage/30 bg-ivory text-sm" />
+                  <p id="error-name" class="mt-1.5 text-xs text-coral-dark hidden"></p>
+                </div>
+                <div>
+                  <label for="contact-info" class="block text-sm font-medium text-forest mb-1.5">Nomor WhatsApp / Email <span class="text-coral-dark">*</span></label>
+                  <input id="contact-info" type="text" required placeholder="Contoh: 0812xxxx atau email@domain.com" class="w-full px-4 py-3 rounded-2xl border border-sage/30 bg-ivory text-sm" />
+                  <p id="error-info" class="mt-1.5 text-xs text-coral-dark hidden"></p>
+                </div>
+                <div>
+                  <label for="contact-message" class="block text-sm font-medium text-forest mb-1.5">Pesan / Detail Rangkaian <span class="text-coral-dark">*</span></label>
+                  <textarea id="contact-message" rows="4" required placeholder="Ceritakan momen, jenis bunga, warna, atau tanggal pengiriman..." class="w-full px-4 py-3 rounded-2xl border border-sage/30 bg-ivory text-sm resize-y"></textarea>
+                  <p id="error-message" class="mt-1.5 text-xs text-coral-dark hidden"></p>
+                </div>
+                <button id="contact-submit-btn" type="submit" class="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-coral hover:bg-coral-dark text-white text-sm font-semibold shadow-sm transition-colors">
+                  <i data-lucide="send" class="w-4 h-4"></i>
+                  <span>Kirim Pesan</span>
+                </button>
+              </form>
+
+              <div id="form-feedback" class="hidden mt-5 p-4 rounded-2xl bg-sage-light border border-sage/30 text-sm text-forest space-y-3" role="status">
+                <p id="form-feedback-title" class="font-semibold">Pesan Anda berhasil terkirim ke tim kami!</p>
+                <a id="form-wa-link" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-forest text-ivory text-xs font-semibold">
+                  <i data-lucide="message-circle" class="w-4 h-4"></i>
+                  <span>Lanjutkan Chat di WhatsApp</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- N. FOOTER -->
+  <footer class="bg-forest text-ivory/85 pt-16 pb-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 pb-12 border-b border-white/10">
+        <div class="space-y-4">
+          <a href="#home" class="inline-flex items-center gap-2.5">
+            <span class="w-10 h-10 rounded-2xl bg-sage/20 border border-sage/40 flex items-center justify-center text-butter"><i data-lucide="flower-2" class="w-5 h-5"></i></span>
+            <span class="font-serif text-xl font-semibold text-white"><?= e($shop['brand_name']) ?></span>
+          </a>
+          <p class="text-sm text-ivory/70 leading-relaxed">Boutique florist yang merangkai bunga segar berkualitas dengan sepenuh hati untuk setiap momen spesial Anda.</p>
+        </div>
+
+        <div>
+          <h3 class="font-serif text-lg font-semibold text-white mb-4">Navigasi Cepat</h3>
+          <ul class="space-y-2.5 text-sm text-ivory/75">
+            <li><a href="#home" class="hover:text-butter">Home</a></li>
+            <li><a href="#katalog" class="hover:text-butter">Katalog Produk</a></li>
+            <li><a href="#kontak" class="hover:text-butter">Kontak</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 class="font-serif text-lg font-semibold text-white mb-4">Kategori Produk</h3>
+          <ul class="space-y-2.5 text-sm text-ivory/75">
+            <li><a href="#katalog" data-filter-target="Hand Bouquet" class="category-jump hover:text-butter">Hand Bouquet</a></li>
+            <li><a href="#katalog" data-filter-target="Flower Box" class="category-jump hover:text-butter">Flower Box</a></li>
+            <li><a href="#katalog" data-filter-target="Standing Flower" class="category-jump hover:text-butter">Standing Flower</a></li>
+            <li><a href="#katalog" data-filter-target="Papan Bunga" class="category-jump hover:text-butter">Papan Bunga</a></li>
+            <li><a href="#katalog" data-filter-target="Bunga Meja" class="category-jump hover:text-butter">Bunga Meja</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 class="font-serif text-lg font-semibold text-white mb-4">Kontak</h3>
+          <ul class="space-y-3 text-sm text-ivory/75">
+            <li class="flex items-start gap-2.5"><i data-lucide="phone" class="w-4 h-4 text-sage mt-0.5 shrink-0"></i><span><?= e($shop['whatsapp_display']) ?></span></li>
+            <li class="flex items-start gap-2.5"><i data-lucide="mail" class="w-4 h-4 text-sage mt-0.5 shrink-0"></i><span><?= e($shop['email']) ?></span></li>
+            <li class="flex items-start gap-2.5"><i data-lucide="map-pin" class="w-4 h-4 text-sage mt-0.5 shrink-0"></i><span><?= e($shop['address']) ?></span></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-ivory/60">
+        <p>&copy; 2026 <?= e($shop['brand_name']) ?>. Made with love for every special moment.</p>
+        <a href="admin/login.php" class="inline-flex items-center gap-1.5 text-ivory/65 hover:text-butter transition-colors">
+          <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+          <span>Panel Admin</span>
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- MODAL PEMESANAN PRODUK + PERHITUNGAN BIAYA JARAK PP (UPAH TRIP + BBM) -->
+  <div id="product-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4 bg-forest/65 backdrop-blur-sm" role="dialog" aria-modal="true">
+    <div class="relative w-full max-w-4xl bg-ivory rounded-3xl overflow-hidden shadow-float border border-sage/20 max-h-[94vh] flex flex-col">
+      <!-- Header Modal -->
+      <div class="px-6 py-4 bg-white border-b border-sage/15 flex items-center justify-between gap-4 shrink-0">
+        <div>
+          <span id="modal-category" class="inline-block px-3 py-0.5 rounded-full bg-sage-light text-sage-dark text-[11px] font-semibold"></span>
+          <h3 id="modal-title" class="font-serif text-xl sm:text-2xl font-semibold text-forest leading-tight mt-0.5"></h3>
+        </div>
+        <button id="close-product-modal" type="button" aria-label="Tutup" class="w-9 h-9 rounded-full bg-sage-soft hover:bg-sage-light text-forest flex items-center justify-center transition-colors shrink-0">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Body Modal (Scrollable) -->
+      <div class="p-5 sm:p-6 overflow-y-auto grid lg:grid-cols-12 gap-6">
+        <!-- Kiri: Info Produk, Qty & Catatan -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="rounded-2xl overflow-hidden bg-sage-soft aspect-[4/3] border border-sage/15">
+            <img id="modal-image" src="" alt="" class="w-full h-full object-cover" />
+          </div>
+
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <p class="text-xs text-muted">Harga Satuan</p>
+              <p id="modal-price" class="font-serif text-2xl font-bold text-coral-dark"></p>
+            </div>
+            <!-- Qty Selector -->
+            <div class="flex items-center gap-2 bg-white border border-sage/25 rounded-full p-1">
+              <button type="button" id="modal-qty-minus" class="w-8 h-8 rounded-full bg-sage-soft hover:bg-sage-light text-forest font-bold flex items-center justify-center">−</button>
+              <input id="modal-qty" type="number" min="1" max="50" value="1" class="w-10 text-center text-sm font-bold text-forest bg-transparent focus:outline-none" />
+              <button type="button" id="modal-qty-plus" class="w-8 h-8 rounded-full bg-sage-soft hover:bg-sage-light text-forest font-bold flex items-center justify-center">+</button>
+            </div>
+          </div>
+
+          <p id="modal-description" class="text-xs sm:text-sm text-muted leading-relaxed"></p>
+
+          <p id="modal-car-note" class="hidden text-xs px-3.5 py-2 rounded-xl bg-blush-light text-coral-dark font-medium">
+            Produk ini memerlukan armada mobil khusus.
+          </p>
+
+          <div>
+            <label for="modal-note" class="block text-xs font-semibold text-forest mb-1.5">Catatan / Isi Kartu Ucapan (Opsional)</label>
+            <textarea id="modal-note" rows="2" placeholder="Contoh: Selamat ulang tahun Ibu, dari Dinda..." class="w-full px-3.5 py-2.5 rounded-2xl border border-sage/30 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sage"></textarea>
+          </div>
+        </div>
+
+        <!-- Kanan: Lokasi Tujuan & Rincian Biaya Jarak PP -->
+        <div class="lg:col-span-7 space-y-4">
+          <!-- Metode Pengiriman -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" id="mode-delivery-btn" class="px-3.5 py-2.5 rounded-2xl border-2 border-sage bg-sage-light text-forest text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors">
+              <i data-lucide="truck" class="w-4 h-4 text-sage-dark"></i>
+              <span>Kirim Kurir (Jarak PP)</span>
+            </button>
+            <button type="button" id="mode-pickup-btn" class="px-3.5 py-2.5 rounded-2xl border-2 border-sage/20 bg-white text-muted text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors <?= empty($shipping['pickup_enabled']) ? 'hidden' : '' ?>">
+              <i data-lucide="store" class="w-4 h-4"></i>
+              <span>Ambil Sendiri di Kantor</span>
+            </button>
+          </div>
+
+          <!-- Info Ambil Sendiri di Kantor -->
+          <div id="modal-pickup-panel" class="hidden p-4 rounded-2xl bg-sage-soft border border-sage/25 text-xs sm:text-sm space-y-1.5">
+            <p class="font-semibold text-forest flex items-center gap-2">
+              <i data-lucide="store" class="w-4 h-4 text-sage-dark"></i>
+              <span><?= e((string) ($shop['workshop_name'] ?? 'Kantor ' . $shop['brand_name'])) ?></span>
+            </p>
+            <p class="text-muted"><?= e((string) ($shop['address'] ?? '')) ?></p>
+            <p class="text-[11px] text-sage-dark font-medium">Jam operasional: <?= e((string) ($shop['operating_hours'] ?? 'Senin–Sabtu, 08.00–17.00')) ?> • Biaya Kirim: Rp0 (Gratis)</p>
+          </div>
+
+          <!-- Panel Kirim Kurir -->
+          <div id="modal-delivery-panel" class="space-y-3">
+            <div class="flex gap-2">
+              <div class="relative flex-1">
+                <input id="modal-address-search" type="text" placeholder="Cari alamat tujuan pengiriman..." class="w-full px-3.5 py-2.5 rounded-xl border border-sage/30 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sage" />
+              </div>
+              <button type="button" id="modal-search-btn" class="px-3.5 py-2.5 rounded-xl bg-forest hover:bg-forest/90 text-ivory text-xs font-semibold shrink-0">Cari</button>
+              <button type="button" id="modal-gps-btn" title="Gunakan Lokasi Saya" class="px-3 py-2.5 rounded-xl bg-white border border-sage/30 hover:bg-sage-soft text-forest shrink-0">
+                <i data-lucide="locate-fixed" class="w-4 h-4 text-sage-dark"></i>
+              </button>
+            </div>
+
+            <!-- Peta Mini Interaktif -->
+            <div id="order-map" class="w-full h-44 rounded-2xl border border-sage/25 z-10"></div>
+            <p class="text-[11px] text-muted flex items-center justify-between gap-2">
+              <span>Klik peta atau geser pin merah untuk titik tujuan.</span>
+              <span id="modal-distance-badge" class="font-semibold text-sage-dark">Jarak PP: 10 km</span>
+            </p>
+
+            <div class="grid sm:grid-cols-2 gap-3">
+              <div>
+                <label for="modal-address-detail" class="block text-[11px] font-semibold text-forest mb-1">Detail Alamat Penerima</label>
+                <input id="modal-address-detail" type="text" placeholder="Nama jalan, nomor rumah, patokan..." class="w-full px-3.5 py-2 rounded-xl border border-sage/30 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-sage" />
+              </div>
+              <div>
+                <label for="modal-distance-pp-input" class="block text-[11px] font-semibold text-forest mb-1">Jarak PP (km) — Otomatis / Manual</label>
+                <input id="modal-distance-pp-input" type="number" step="0.5" min="1" max="150" value="10" class="w-full px-3.5 py-2 rounded-xl border border-sage/30 bg-white text-xs font-semibold text-forest focus:outline-none focus:ring-2 focus:ring-sage" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Box Estimasi Total Bayar Langsung -->
+          <div class="p-4 rounded-2xl bg-white border border-sage/25 space-y-2 text-xs sm:text-sm">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <span class="font-bold text-forest block">Estimasi Total Bayar</span>
+                <span id="modal-zone-pill" class="inline-block mt-1 px-2.5 py-0.5 rounded-full bg-sage-light text-sage-dark text-[11px] font-semibold">1–15 km</span>
+              </div>
+              <span id="modal-summary-grandtotal" class="font-serif text-2xl sm:text-3xl font-bold text-coral-dark">Rp0</span>
+            </div>
+            <p id="modal-shipping-error" class="hidden text-xs text-coral-dark font-medium pt-1"></p>
+          </div>
+
+          <a id="modal-wa-btn" href="#" target="_blank" rel="noopener noreferrer" class="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-coral hover:bg-coral-dark text-white text-sm font-semibold shadow-sm hover:shadow-md transition-all">
+            <i data-lucide="message-circle" class="w-4 h-4"></i>
+            <span>Pesan Sekarang via WhatsApp</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const BUSINESS_CONFIG = {
+      brandName: <?= json_encode((string) $shop['brand_name']) ?>,
+      workshopName: <?= json_encode((string) ($shop['workshop_name'] ?? 'Workshop ' . $shop['brand_name'])) ?>,
+      whatsappNumber: <?= json_encode((string) $shop['whatsapp']) ?>,
+      storeLat: <?= json_encode((float) ($shop['store_lat'] ?? -6.200000)) ?>,
+      storeLng: <?= json_encode((float) ($shop['store_lng'] ?? 106.816666)) ?>,
+      waOrderTemplate: <?= json_encode((string) ($orders['wa_order_template'] ?? get_default_store_data()['order_settings']['wa_order_template'])) ?>,
+    };
+    const PRODUCTS = <?= $productsJson ?>;
+    const SHIPPING_CONFIG = <?= $shippingJson ?>;
+
+    function createWhatsAppUrl(message) {
+      return `https://wa.me/${BUSINESS_CONFIG.whatsappNumber}?text=${encodeURIComponent(message)}`;
+    }
+
+    function formatRupiah(num) {
+      return 'Rp' + Number(num || 0).toLocaleString('id-ID');
+    }
+
+    // =========================================================================
+    // KATALOG DINAMIS
+    // =========================================================================
+    let activeCategory = 'all';
+    let showAllProducts = false;
+    const catalogGrid = document.getElementById('catalog-grid');
+    const toggleAllBtn = document.getElementById('toggle-all-products');
+    const toggleAllLabel = document.getElementById('toggle-all-label');
+    const toggleAllIcon = document.getElementById('toggle-all-icon');
+
+    function renderCatalog() {
+      const filtered = PRODUCTS.filter((item) => {
+        if (activeCategory !== 'all') return item.category === activeCategory;
+        return showAllProducts ? true : item.featured;
+      });
+
+      catalogGrid.innerHTML = filtered.map((product) => {
+        const waHref = createWhatsAppUrl(`Halo ${BUSINESS_CONFIG.brandName}, saya ingin memesan ${product.name} (${product.priceFormatted}).`);
+        return `
+          <article class="group bg-white rounded-3xl overflow-hidden border border-sage/15 shadow-card hover:shadow-float transition-all duration-300 flex flex-col">
+            <div class="relative aspect-[4/3] overflow-hidden bg-sage-soft">
+              <img src="${product.image}" alt="${product.name}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+              ${product.badge ? `<span class="absolute top-3.5 left-3.5 px-3 py-1 rounded-full text-[11px] font-bold shadow-sm ${product.badgeStyle}">${product.badge}</span>` : ''}
+            </div>
+            <div class="p-6 flex flex-col flex-1">
+              <span class="text-xs font-medium text-sage-dark">${product.category}</span>
+              <h3 class="mt-1 font-serif text-xl font-semibold text-forest">${product.name}</h3>
+              <p class="mt-2 font-serif text-lg font-bold text-coral-dark">${product.priceFormatted}</p>
+              <div class="mt-5 pt-4 border-t border-sage/15 flex items-center gap-2.5 mt-auto">
+                <button type="button" data-product-id="${product.id}" class="open-detail-btn flex-1 px-4 py-2.5 rounded-full bg-sage-soft hover:bg-sage-light text-forest text-xs sm:text-sm font-semibold transition-colors">Lihat Detail</button>
+                <button type="button" data-product-id="${product.id}" class="open-detail-btn flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-coral hover:bg-coral-dark text-white text-xs sm:text-sm font-semibold transition-colors">Pesan <i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i></button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      if (activeCategory !== 'all') {
+        toggleAllBtn.classList.add('hidden');
+      } else {
+        toggleAllBtn.classList.remove('hidden');
+        toggleAllLabel.textContent = showAllProducts ? 'Tampilkan Lebih Sedikit' : 'Lihat Semua Produk';
+        toggleAllIcon.style.transform = showAllProducts ? 'rotate(180deg)' : 'rotate(0deg)';
+      }
+      lucide.createIcons();
+    }
+
+    function setActiveFilter(category) {
+      activeCategory = category;
+      document.querySelectorAll('.filter-btn').forEach((btn) => {
+        const sel = btn.dataset.filter === category;
+        btn.classList.toggle('bg-forest', sel);
+        btn.classList.toggle('text-ivory', sel);
+        btn.classList.toggle('bg-white', !sel);
+        btn.classList.toggle('text-forest', !sel);
+      });
+      renderCatalog();
+    }
+
+    document.querySelectorAll('.filter-btn').forEach((btn) => btn.addEventListener('click', () => setActiveFilter(btn.dataset.filter)));
+    document.querySelectorAll('.category-jump').forEach((link) => link.addEventListener('click', () => setActiveFilter(link.dataset.filterTarget)));
+    toggleAllBtn.addEventListener('click', () => { showAllProducts = !showAllProducts; renderCatalog(); });
+
+    // =========================================================================
+    // POPUP PEMESANAN PRODUK + PETA JARAK PP + TEMPLATE WHATSAPP DINAMIS
+    // =========================================================================
+    const productModal = document.getElementById('product-modal');
+    const modalQtyInput = document.getElementById('modal-qty');
+    const modalNoteInput = document.getElementById('modal-note');
+    const modalAddrSearch = document.getElementById('modal-address-search');
+    const modalAddrDetail = document.getElementById('modal-address-detail');
+    const modalDistPpInput = document.getElementById('modal-distance-pp-input');
+    const modalDeliveryPanel = document.getElementById('modal-delivery-panel');
+    const modalPickupPanel = document.getElementById('modal-pickup-panel');
+    const modalShippingError = document.getElementById('modal-shipping-error');
+    const modeDeliveryBtn = document.getElementById('mode-delivery-btn');
+    const modePickupBtn = document.getElementById('mode-pickup-btn');
+    const modalWaBtn = document.getElementById('modal-wa-btn');
+
+    let activeOrderProduct = null;
+    let orderDeliveryMode = 'delivery'; // 'delivery' | 'pickup'
+    let orderDestLat = null;
+    let orderDestLng = null;
+    let orderEstimateData = null;
+
+    // Leaflet mini-map instance (lazy initialized saat modal pertama kali dibuka)
+    let orderMap = null;
+    let workshopMarker = null;
+    let destMarker = null;
+    let routeLine = null;
+
+    function initOrderMap() {
+      if (orderMap || typeof L === 'undefined') return;
+      const sLat = BUSINESS_CONFIG.storeLat;
+      const sLng = BUSINESS_CONFIG.storeLng;
+      const initDestLat = sLat + 0.025;
+      const initDestLng = sLng + 0.025;
+
+      orderMap = L.map('order-map').setView([sLat, sLng], 12);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap',
+        maxZoom: 19,
+      }).addTo(orderMap);
+
+      const workshopIcon = L.divIcon({
+        className: '',
+        html: '<div style="width:16px;height:16px;border-radius:9999px;background:#263B32;border:3px solid #FFFDF8;box-shadow:0 2px 6px rgba(0,0,0,.35);"></div>',
+        iconSize: [16, 16],
+        iconAnchor: [8, 8],
+      });
+
+      workshopMarker = L.marker([sLat, sLng], { icon: workshopIcon }).addTo(orderMap);
+      workshopMarker.bindPopup(`<strong>${BUSINESS_CONFIG.workshopName}</strong><br><small>Titik Awal Pengiriman</small>`);
+
+      destMarker = L.marker([initDestLat, initDestLng], { draggable: true }).addTo(orderMap);
+      destMarker.bindPopup('<strong>Titik Tujuan Pengiriman</strong>');
+
+      routeLine = L.polyline([[sLat, sLng], [initDestLat, initDestLng]], {
+        color: '#E98D83',
+        weight: 3,
+        dashArray: '6, 6',
+      }).addTo(orderMap);
+
+      orderDestLat = initDestLat;
+      orderDestLng = initDestLng;
+
+      orderMap.on('click', (e) => setOrderDestination(e.latlng.lat, e.latlng.lng, false));
+      destMarker.on('dragend', () => {
+        const pos = destMarker.getLatLng();
+        setOrderDestination(pos.lat, pos.lng, false);
+      });
+    }
+
+    function setOrderDestination(lat, lng, fitBounds = true) {
+      orderDestLat = lat;
+      orderDestLng = lng;
+      if (destMarker && routeLine && orderMap) {
+        destMarker.setLatLng([lat, lng]);
+        routeLine.setLatLngs([[BUSINESS_CONFIG.storeLat, BUSINESS_CONFIG.storeLng], [lat, lng]]);
+        if (fitBounds) {
+          orderMap.fitBounds(routeLine.getBounds(), { padding: [30, 30], maxZoom: 14 });
+        }
+      }
+      recalculateOrderModal(true);
+    }
+
+    function buildWhatsAppOrderMessage() {
+      if (!activeOrderProduct) return '';
+      const qty = Math.max(1, parseInt(modalQtyInput.value || '1', 10));
+      const subtotal = activeOrderProduct.price * qty;
+      const note = modalNoteInput.value.trim() || '-';
+      const address = modalAddrDetail.value.trim() || modalAddrSearch.value.trim() || (orderDeliveryMode === 'pickup' ? 'Ambil langsung di Workshop' : 'Sesuai titik lokasi');
+
+      const isPickup = orderDeliveryMode === 'pickup';
+      const metode = isPickup ? 'Ambil di Workshop (Gratis Ongkir)' : 'Kirim Kurir (Jarak PP)';
+      const jarakOneWay = isPickup ? '0' : String(orderEstimateData?.distance_one_way_km ?? (Number(modalDistPpInput.value || 0) / 2).toFixed(1));
+      const jarakPp = isPickup ? '0' : String(orderEstimateData?.distance_pp_km ?? modalDistPpInput.value ?? '0');
+      const upahTrip = isPickup ? 'Rp0' : formatRupiah(orderEstimateData?.trip_fee ?? 0);
+      const bbm = isPickup ? 'Rp0' : formatRupiah(orderEstimateData?.fuel_fee ?? 0);
+      const ongkir = isPickup ? 'Rp0 (Gratis)' : (orderEstimateData?.available ? formatRupiah(orderEstimateData.total_fee) : 'Konfirmasi Admin');
+      const grandTotal = isPickup ? subtotal : (orderEstimateData?.available ? subtotal + (orderEstimateData.total_fee || 0) : subtotal);
+      const mapsLink = (!isPickup && orderDestLat !== null && orderDestLng !== null)
+        ? `• Pin Lokasi Tujuan: https://www.google.com/maps?q=${Number(orderDestLat).toFixed(6)},${Number(orderDestLng).toFixed(6)}\n`
+        : '';
+
+      const replacements = {
+        '{nama_toko}': BUSINESS_CONFIG.brandName,
+        '{produk}': activeOrderProduct.name,
+        '{kategori}': activeOrderProduct.category,
+        '{qty}': String(qty),
+        '{harga_produk}': activeOrderProduct.priceFormatted,
+        '{subtotal}': formatRupiah(subtotal),
+        '{metode_kirim}': metode,
+        '{alamat_tujuan}': address,
+        '{jarak_satu_arah}': jarakOneWay,
+        '{jarak_pp}': jarakPp,
+        '{upah_trip}': upahTrip,
+        '{bbm}': bbm,
+        '{ongkir}': ongkir,
+        '{total_bayar}': formatRupiah(grandTotal),
+        '{catatan}': note,
+        '{link_maps}': mapsLink,
+      };
+
+      let text = BUSINESS_CONFIG.waOrderTemplate || 'Halo {nama_toko}, saya ingin memesan {produk} ({qty}x).';
+      Object.keys(replacements).forEach((key) => {
+        text = text.split(key).join(replacements[key]);
+      });
+      return text;
+    }
+
+    async function recalculateOrderModal(useCoordinates = false) {
+      if (!activeOrderProduct) return;
+      const qty = Math.max(1, parseInt(modalQtyInput.value || '1', 10));
+      const subtotal = activeOrderProduct.price * qty;
+
+      if (orderDeliveryMode === 'pickup') {
+        modalShippingError.classList.add('hidden');
+        document.getElementById('modal-zone-pill').textContent = 'Ambil Sendiri di Kantor (Gratis Ongkir)';
+        document.getElementById('modal-summary-grandtotal').textContent = formatRupiah(subtotal);
+        modalWaBtn.href = createWhatsAppUrl(buildWhatsAppOrderMessage());
+        return;
+      }
+
+      const params = new URLSearchParams({
+        subtotal: String(subtotal),
+        needs_car: activeOrderProduct.needsCar ? '1' : '0',
+      });
+
+      if (useCoordinates && orderDestLat !== null && orderDestLng !== null) {
+        params.set('dest_lat', String(orderDestLat));
+        params.set('dest_lng', String(orderDestLng));
+      } else {
+        params.set('distance_pp_km', modalDistPpInput.value || '1');
+      }
+
+      try {
+        const res = await fetch(`api/shipping-estimate.php?${params.toString()}`);
+        const data = await res.json();
+        orderEstimateData = data;
+
+        if (useCoordinates && data.distance_pp_km !== undefined) {
+          modalDistPpInput.value = String(Math.max(1, data.distance_pp_km));
+        }
+
+        const ppVal = data.distance_pp_km ?? modalDistPpInput.value;
+        document.getElementById('modal-distance-badge').textContent = `Jarak PP: ${ppVal} km (1 arah: ${data.distance_one_way_km ?? (ppVal / 2).toFixed(1)} km)`;
+        document.getElementById('modal-zone-pill').textContent = data.zone_label ? `Jarak PP: ${data.zone_label}` : 'Jarak PP';
+
+        if (!data.available) {
+          modalShippingError.textContent = data.message;
+          modalShippingError.classList.remove('hidden');
+          document.getElementById('modal-summary-grandtotal').textContent = formatRupiah(subtotal) + ' + Ongkir';
+        } else {
+          modalShippingError.classList.add('hidden');
+          document.getElementById('modal-summary-grandtotal').textContent = formatRupiah(subtotal + (data.total_fee || 0));
+        }
+      } catch (err) {
+        modalShippingError.textContent = 'Gagal menghitung estimasi total bayar.';
+        modalShippingError.classList.remove('hidden');
+      }
+
+      modalWaBtn.href = createWhatsAppUrl(buildWhatsAppOrderMessage());
+    }
+
+    function setOrderDeliveryMode(mode) {
+      orderDeliveryMode = mode;
+      const isDelivery = mode === 'delivery';
+      modalDeliveryPanel.classList.toggle('hidden', !isDelivery);
+      if (modalPickupPanel) modalPickupPanel.classList.toggle('hidden', isDelivery);
+
+      modeDeliveryBtn.classList.toggle('border-sage', isDelivery);
+      modeDeliveryBtn.classList.toggle('bg-sage-light', isDelivery);
+      modeDeliveryBtn.classList.toggle('text-forest', isDelivery);
+      modeDeliveryBtn.classList.toggle('border-sage/20', !isDelivery);
+      modeDeliveryBtn.classList.toggle('bg-white', !isDelivery);
+      modeDeliveryBtn.classList.toggle('text-muted', !isDelivery);
+
+      modePickupBtn.classList.toggle('border-sage', !isDelivery);
+      modePickupBtn.classList.toggle('bg-sage-light', !isDelivery);
+      modePickupBtn.classList.toggle('text-forest', !isDelivery);
+      modePickupBtn.classList.toggle('border-sage/20', isDelivery);
+      modePickupBtn.classList.toggle('bg-white', isDelivery);
+      modePickupBtn.classList.toggle('text-muted', isDelivery);
+
+      if (isDelivery && orderMap) {
+        setTimeout(() => orderMap.invalidateSize(), 150);
+      }
+      recalculateOrderModal(false);
+    }
+
+    modeDeliveryBtn.addEventListener('click', () => setOrderDeliveryMode('delivery'));
+    modePickupBtn.addEventListener('click', () => setOrderDeliveryMode('pickup'));
+
+    document.getElementById('modal-qty-minus').addEventListener('click', () => {
+      modalQtyInput.value = String(Math.max(1, parseInt(modalQtyInput.value || '1', 10) - 1));
+      recalculateOrderModal(false);
+    });
+    document.getElementById('modal-qty-plus').addEventListener('click', () => {
+      modalQtyInput.value = String(Math.min(50, parseInt(modalQtyInput.value || '1', 10) + 1));
+      recalculateOrderModal(false);
+    });
+    modalQtyInput.addEventListener('input', () => recalculateOrderModal(false));
+    modalDistPpInput.addEventListener('input', () => recalculateOrderModal(false));
+    [modalNoteInput, modalAddrDetail].forEach((el) => {
+      el.addEventListener('input', () => { modalWaBtn.href = createWhatsAppUrl(buildWhatsAppOrderMessage()); });
+    });
+
+    async function searchOrderAddress() {
+      const q = modalAddrSearch.value.trim();
+      if (!q) return;
+      const btn = document.getElementById('modal-search-btn');
+      btn.disabled = true;
+      btn.textContent = '...';
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        if (data && data.length > 0) {
+          if (!modalAddrDetail.value.trim()) {
+            modalAddrDetail.value = data[0].display_name;
+          }
+          setOrderDestination(parseFloat(data[0].lat), parseFloat(data[0].lon), true);
+        }
+      } catch (e) {
+        // fallback ke input manual jarak
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Cari';
+      }
+    }
+
+    document.getElementById('modal-search-btn').addEventListener('click', searchOrderAddress);
+    modalAddrSearch.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); searchOrderAddress(); }
+    });
+    document.getElementById('modal-gps-btn').addEventListener('click', () => {
+      if (!navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition((pos) => {
+        setOrderDestination(pos.coords.latitude, pos.coords.longitude, true);
+      });
+    });
+
+    catalogGrid.addEventListener('click', (e) => {
+      const btn = e.target.closest('.open-detail-btn');
+      if (!btn) return;
+      const p = PRODUCTS.find((x) => x.id === btn.dataset.productId);
+      if (!p) return;
+
+      activeOrderProduct = p;
+      modalQtyInput.value = '1';
+      document.getElementById('modal-image').src = p.image;
+      document.getElementById('modal-category').textContent = p.category;
+      document.getElementById('modal-title').textContent = p.name;
+      document.getElementById('modal-price').textContent = p.priceFormatted;
+      document.getElementById('modal-description').textContent = p.description;
+      document.getElementById('modal-car-note').classList.toggle('hidden', !p.needsCar);
+
+      productModal.classList.remove('hidden');
+      productModal.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+
+      setTimeout(() => {
+        initOrderMap();
+        if (orderMap) orderMap.invalidateSize();
+        setOrderDeliveryMode('delivery');
+        recalculateOrderModal(true);
+      }, 100);
+      lucide.createIcons();
+    });
+
+    const closeProductModal = () => {
+      productModal.classList.add('hidden');
+      productModal.classList.remove('flex');
+      document.body.style.overflow = '';
+    };
+    document.getElementById('close-product-modal').addEventListener('click', closeProductModal);
+    productModal.addEventListener('click', (e) => { if (e.target === productModal) closeProductModal(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeProductModal(); });
+
+    const closeAnn = document.getElementById('close-announcement');
+    if (closeAnn) closeAnn.addEventListener('click', () => document.getElementById('announcement-bar').classList.add('hidden'));
+
+    const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+    const mobileMenu = document.getElementById('mobile-menu');
+    mobileMenuBtn.addEventListener('click', () => {
+      const open = mobileMenu.classList.contains('hidden');
+      mobileMenu.classList.toggle('hidden', !open);
+      document.getElementById('menu-icon-open').classList.toggle('hidden', open);
+      document.getElementById('menu-icon-close').classList.toggle('hidden', !open);
+    });
+    document.querySelectorAll('.mobile-nav-link').forEach((l) => l.addEventListener('click', () => mobileMenu.classList.add('hidden')));
+
+    document.getElementById('contact-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const nameEl = document.getElementById('contact-name');
+      const infoEl = document.getElementById('contact-info');
+      const msgEl = document.getElementById('contact-message');
+      const submitBtn = document.getElementById('contact-submit-btn');
+      const feedbackEl = document.getElementById('form-feedback');
+
+      const name = nameEl.value.trim();
+      const info = infoEl.value.trim();
+      const msg = msgEl.value.trim();
+      let ok = true;
+      const setErr = (id, text) => { const el = document.getElementById(id); el.textContent = text; el.classList.toggle('hidden', !text); };
+      setErr('error-name', name.length < 2 ? 'Nama minimal 2 karakter.' : '');
+      if (name.length < 2) ok = false;
+      const validInfo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(info) || /^[0-9+\-\s]{8,16}$/.test(info);
+      setErr('error-info', !validInfo ? 'Masukkan nomor WhatsApp atau email valid.' : '');
+      if (!validInfo) ok = false;
+      setErr('error-message', msg.length < 10 ? 'Pesan minimal 10 karakter.' : '');
+      if (msg.length < 10) ok = false;
+      if (!ok) return;
+
+      submitBtn.disabled = true;
+      submitBtn.querySelector('span').textContent = 'Mengirim...';
+
+      try {
+        const res = await fetch('api/contact-submit.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, contact: info, message: msg }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.message || 'Gagal mengirim pesan.');
+        }
+
+        document.getElementById('form-feedback-title').textContent = data.message || 'Pesan Anda berhasil terkirim!';
+        document.getElementById('form-wa-link').href = createWhatsAppUrl(`Halo ${BUSINESS_CONFIG.brandName},\nNama: ${name}\nKontak: ${info}\nPesan: ${msg}`);
+        feedbackEl.classList.remove('hidden');
+        e.target.reset();
+      } catch (err) {
+        setErr('error-message', err.message || 'Gagal mengirim pesan. Silakan coba lagi.');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.querySelector('span').textContent = 'Kirim Pesan';
+      }
+    });
+
+    const observer = new IntersectionObserver((entries, obs) => {
+      entries.forEach((en) => { if (en.isIntersecting) { en.target.classList.add('is-visible'); obs.unobserve(en.target); } });
+    }, { threshold: 0.1 });
+    document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
+
+    renderCatalog();
+    lucide.createIcons();
+  </script>
+</body>
+</html>

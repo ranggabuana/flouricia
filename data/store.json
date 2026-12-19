@@ -1,0 +1,238 @@
+{
+    "shop": {
+        "brand_name": "Flouricia.id",
+        "tagline": "Boutique Florist",
+        "workshop_name": "Workshop & Kantor Flouricia.id",
+        "announcement_enabled": true,
+        "announcement_text": "Fresh Flowers, Made with Love • Gratis kartu ucapan untuk setiap pemesanan • Pesan hari ini, kirim bunga untuk orang tersayang",
+        "whatsapp": "628xxxxxxxxxx",
+        "whatsapp_display": "08xxxxxxxxxx",
+        "instagram": "@flouricia.id",
+        "instagram_url": "https://instagram.com/flouricia.id",
+        "email": "hello@flouricia.id",
+        "address": "Alamat toko dapat diisi di sini",
+        "operating_hours": "Senin–Sabtu, 08.00–17.00",
+        "maps_embed_url": "https://www.google.com/maps?q=Jakarta%2C+Indonesia&output=embed",
+        "store_lat": -6.2,
+        "store_lng": 106.816666
+    },
+    "shipping": {
+        "enabled": true,
+        "mode": "tiered",
+        "is_round_trip": true,
+        "road_factor": 1.25,
+        "base_fee": 20000,
+        "base_distance_km": 15,
+        "price_per_km": 2000,
+        "max_distance_km": 90,
+        "free_shipping_min_order": 0,
+        "same_day_fee": 0,
+        "night_delivery_fee": 0,
+        "heavy_item_fee": 0,
+        "packaging_fee": 0,
+        "pickup_enabled": true,
+        "notes": "Jarak PP: workshop → seluruh titik tujuan → kembali ke workshop. Biaya pengiriman terdiri dari Upah trip + BBM.",
+        "tiers": [
+            {
+                "label": "1–15 km",
+                "min_km": 1,
+                "max_km": 15,
+                "trip_fee": 20000,
+                "fuel_fee": 10000,
+                "fee": 30000,
+                "eta": "30–45 menit",
+                "note": ""
+            },
+            {
+                "label": "16–25 km",
+                "min_km": 16,
+                "max_km": 25,
+                "trip_fee": 30000,
+                "fuel_fee": 10000,
+                "fee": 40000,
+                "eta": "45–60 menit",
+                "note": ""
+            },
+            {
+                "label": "26–35 km",
+                "min_km": 26,
+                "max_km": 35,
+                "trip_fee": 35000,
+                "fuel_fee": 10000,
+                "fee": 45000,
+                "eta": "60–75 menit",
+                "note": ""
+            },
+            {
+                "label": "36–45 km",
+                "min_km": 36,
+                "max_km": 45,
+                "trip_fee": 45000,
+                "fuel_fee": 10000,
+                "fee": 55000,
+                "eta": "75–90 menit",
+                "note": ""
+            },
+            {
+                "label": "46–50 km",
+                "min_km": 46,
+                "max_km": 50,
+                "trip_fee": 55000,
+                "fuel_fee": 10000,
+                "fee": 65000,
+                "eta": "90–105 menit",
+                "note": ""
+            },
+            {
+                "label": "51–55 km",
+                "min_km": 51,
+                "max_km": 55,
+                "trip_fee": 65000,
+                "fuel_fee": 10000,
+                "fee": 75000,
+                "eta": "90–120 menit",
+                "note": ""
+            },
+            {
+                "label": "56–65 km",
+                "min_km": 56,
+                "max_km": 65,
+                "trip_fee": 75000,
+                "fuel_fee": 15000,
+                "fee": 90000,
+                "eta": "120 menit",
+                "note": ""
+            },
+            {
+                "label": "66–75 km",
+                "min_km": 66,
+                "max_km": 75,
+                "trip_fee": 85000,
+                "fuel_fee": 15000,
+                "fee": 100000,
+                "eta": "120–150 menit",
+                "note": ""
+            },
+            {
+                "label": "76–90 km",
+                "min_km": 76,
+                "max_km": 90,
+                "trip_fee": 95000,
+                "fuel_fee": 15000,
+                "fee": 110000,
+                "eta": "150+ menit",
+                "note": "*"
+            }
+        ]
+    },
+    "order_settings": {
+        "free_greeting_card": true,
+        "min_preorder_hours": 2,
+        "payment_methods": "Transfer Bank (BCA / Mandiri), QRIS, E-Wallet",
+        "bank_info": "BCA 1234567890 a.n. Flouricia.id (contoh, silakan ganti)",
+        "wa_greeting": "Halo Flouricia.id, saya ingin memesan karangan bunga.",
+        "wa_order_template": "Halo {nama_toko}, saya ingin memesan karangan bunga:\n\n• Produk: {produk} ({kategori})\n• Jumlah: {qty}x ({harga_produk})\n• Subtotal Produk: {subtotal}\n• Metode Pengiriman: {metode_kirim}\n• Alamat Tujuan: {alamat_tujuan}\n• Jarak PP (Workshop ↔ Tujuan): {jarak_pp} km\n• Rincian Ongkir: Upah trip {upah_trip} + BBM {bbm} = {ongkir}\n• Estimasi Total Bayar: {total_bayar}\n• Catatan / Ucapan: {catatan}\n{link_maps}\nMohon konfirmasi ketersediaannya ya. Terima kasih!"
+    },
+    "products": [
+        {
+            "id": "sweet-pink-bouquet",
+            "name": "Sweet Pink Bouquet",
+            "category": "Hand Bouquet",
+            "price": 350000,
+            "badge": "Best Seller",
+            "image": "https://images.unsplash.com/photo-1790148573996-c10485ab07be?auto=format&fit=crop&w=800&q=80",
+            "description": "Perpaduan mawar merah muda dan putih yang lembut dengan balutan kertas premium, cocok untuk ulang tahun, wisuda, maupun kejutan manis.",
+            "featured": true,
+            "needs_car": false,
+            "active": true
+        },
+        {
+            "id": "sunshine-delight",
+            "name": "Sunshine Delight",
+            "category": "Hand Bouquet",
+            "price": 425000,
+            "badge": "Popular",
+            "image": "https://images.unsplash.com/photo-1629386255808-c3ceb405173c?auto=format&fit=crop&w=800&q=80",
+            "description": "Buket bunga matahari cerah yang menghadirkan energi hangat dan senyum seketika bagi siapa pun yang menerimanya.",
+            "featured": true,
+            "needs_car": false,
+            "active": true
+        },
+        {
+            "id": "elegant-white-bouquet",
+            "name": "Elegant White Bouquet",
+            "category": "Bunga Meja",
+            "price": 475000,
+            "badge": "New",
+            "image": "https://images.unsplash.com/photo-1644792305050-20983cf22c51?auto=format&fit=crop&w=800&q=80",
+            "description": "Rangkaian bunga putih bersih berpadu daun eucalyptus segar yang menghadirkan kesan tenang, elegan, dan timeless.",
+            "featured": true,
+            "needs_car": false,
+            "active": true
+        },
+        {
+            "id": "blooming-romance-box",
+            "name": "Blooming Romance Box",
+            "category": "Flower Box",
+            "price": 550000,
+            "badge": "Best Seller",
+            "image": "https://images.unsplash.com/photo-1771085417618-c69f6209e540?auto=format&fit=crop&w=800&q=80",
+            "description": "Rangkaian mawar pilihan dalam kotak hadiah eksklusif yang praktis, mewah, dan tahan lebih lama dengan floral foam lembap.",
+            "featured": true,
+            "needs_car": false,
+            "active": true
+        },
+        {
+            "id": "grand-celebration-stand",
+            "name": "Grand Celebration Stand",
+            "category": "Standing Flower",
+            "price": 850000,
+            "badge": "Popular",
+            "image": "https://images.unsplash.com/photo-1630817596502-f511fd2941b4?auto=format&fit=crop&w=800&q=80",
+            "description": "Karangan bunga berdiri berukuran megah untuk grand opening, peresmian kantor, pernikahan, dan acara formal lainnya.",
+            "featured": true,
+            "needs_car": true,
+            "active": true
+        },
+        {
+            "id": "classic-congratulations",
+            "name": "Classic Congratulations",
+            "category": "Papan Bunga",
+            "price": 1250000,
+            "badge": "Popular",
+            "image": "https://images.unsplash.com/photo-1717620378082-b2b48c2a8b93?auto=format&fit=crop&w=800&q=80",
+            "description": "Papan bunga ucapan berdesain rapi dan elegan dengan bunga segar pilihan untuk menyampaikan selamat & sukses secara berkesan.",
+            "featured": true,
+            "needs_car": true,
+            "active": true
+        },
+        {
+            "id": "pastel-tulip-custom",
+            "name": "Pastel Tulip Custom",
+            "category": "Custom Arrangement",
+            "price": 600000,
+            "badge": "New",
+            "image": "https://images.unsplash.com/photo-1558099306-1ff99ef7c26b?auto=format&fit=crop&w=800&q=80",
+            "description": "Rangkaian bunga pastel bergaya boutique yang dapat disesuaikan jenis bunga, warna pita, dan pesan pribadinya.",
+            "featured": false,
+            "needs_car": false,
+            "active": true
+        },
+        {
+            "id": "serene-table-bloom",
+            "name": "Serene Table Bloom",
+            "category": "Bunga Meja",
+            "price": 390000,
+            "badge": "New",
+            "image": "https://images.unsplash.com/photo-1584811599202-911c0aeaba93?auto=format&fit=crop&w=800&q=80",
+            "description": "Bunga meja dalam vas kaca bening minimalis untuk mempercantik ruang tamu, meja kerja, maupun resepsionis kantor.",
+            "featured": false,
+            "needs_car": false,
+            "active": true
+        }
+    ],
+    "admin": {
+        "username": "admin",
+        "password_hash": "$2y$10$46jPhfhoeYnXmj/4H5n94.WDuaYd6vqPfx8pTD.DUx.1s/ZLzVdeu"
+    }
+}
