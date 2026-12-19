@@ -379,7 +379,7 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
   </main>
 
   <!-- N. FOOTER -->
-  <footer class="bg-forest text-ivory/85 pt-16 pb-10">
+  <footer class="bg-forest text-ivory/85 pt-16 pb-28 lg:pb-10">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 pb-12 border-b border-white/10">
         <div class="space-y-4">
@@ -429,6 +429,45 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
       </div>
     </div>
   </footer>
+
+  <!-- ===================================================================== -->
+  <!-- FLOATING BOTTOM NAVIGATION BAR (KHUSUS MOBILE & TABLET)               -->
+  <!-- ===================================================================== -->
+  <nav
+    id="mobile-bottom-nav"
+    aria-label="Navigasi Bawah Mobile"
+    class="lg:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-md bg-white/95 backdrop-blur-md border border-sage/25 rounded-3xl shadow-float px-2 py-1.5"
+  >
+    <div class="grid grid-cols-5 items-center text-center">
+      <a href="#home" data-bottom-target="home" class="bottom-nav-link flex flex-col items-center justify-center py-1.5 rounded-2xl text-sage-dark font-semibold transition-colors">
+        <i data-lucide="home" class="w-5 h-5"></i>
+        <span class="text-[10px] mt-0.5 leading-none">Home</span>
+      </a>
+
+      <a href="#katalog" data-bottom-target="katalog" class="bottom-nav-link flex flex-col items-center justify-center py-1.5 rounded-2xl text-muted hover:text-forest font-medium transition-colors">
+        <i data-lucide="flower-2" class="w-5 h-5"></i>
+        <span class="text-[10px] mt-0.5 leading-none">Katalog</span>
+      </a>
+
+      <!-- Center Floating Action Button (WhatsApp Order) -->
+      <a href="<?= e($waDefaultHref) ?>" target="_blank" rel="noopener noreferrer" class="flex flex-col items-center justify-center -mt-6 group">
+        <span class="w-12 h-12 rounded-2xl bg-coral group-hover:bg-coral-dark text-white shadow-float border-4 border-ivory flex items-center justify-center transition-transform group-active:scale-95">
+          <i data-lucide="message-circle" class="w-5 h-5"></i>
+        </span>
+        <span class="text-[10px] font-semibold text-coral-dark mt-1 leading-none">Pesan</span>
+      </a>
+
+      <a href="#kontak" data-bottom-target="kontak" class="bottom-nav-link flex flex-col items-center justify-center py-1.5 rounded-2xl text-muted hover:text-forest font-medium transition-colors">
+        <i data-lucide="map-pin" class="w-5 h-5"></i>
+        <span class="text-[10px] mt-0.5 leading-none">Kontak</span>
+      </a>
+
+      <a href="admin/login.php" class="flex flex-col items-center justify-center py-1.5 rounded-2xl text-muted hover:text-forest font-medium transition-colors">
+        <i data-lucide="user" class="w-5 h-5"></i>
+        <span class="text-[10px] mt-0.5 leading-none">Login</span>
+      </a>
+    </div>
+  </nav>
 
   <!-- MODAL PEMESANAN PRODUK + PERHITUNGAN BIAYA JARAK PP (UPAH TRIP + BBM) -->
   <div id="product-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4 bg-forest/65 backdrop-blur-sm" role="dialog" aria-modal="true">
@@ -997,6 +1036,28 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
       entries.forEach((en) => { if (en.isIntersecting) { en.target.classList.add('is-visible'); obs.unobserve(en.target); } });
     }, { threshold: 0.1 });
     document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
+
+    // Highlight active tab on mobile floating bottom nav while scrolling
+    const bottomNavLinks = document.querySelectorAll('.bottom-nav-link');
+    const sectionIds = ['home', 'katalog', 'kontak'];
+    function syncBottomNavActive() {
+      let current = 'home';
+      const scrollPos = window.scrollY + 220;
+      sectionIds.forEach((id) => {
+        const sec = document.getElementById(id);
+        if (sec && sec.offsetTop <= scrollPos) current = id;
+      });
+      bottomNavLinks.forEach((link) => {
+        const active = link.dataset.bottomTarget === current;
+        link.classList.toggle('text-sage-dark', active);
+        link.classList.toggle('font-semibold', active);
+        link.classList.toggle('bg-sage-soft', active);
+        link.classList.toggle('text-muted', !active);
+        link.classList.toggle('font-medium', !active);
+      });
+    }
+    window.addEventListener('scroll', syncBottomNavActive, { passive: true });
+    syncBottomNavActive();
 
     renderCatalog();
     lucide.createIcons();
