@@ -583,16 +583,21 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
             </div>
           </div>
 
-          <!-- Box Estimasi Total Bayar Langsung -->
+          <!-- Box Harga Produk + Ongkos Kirim + Estimasi Total Bayar -->
           <div class="p-4 rounded-2xl bg-white border border-sage/25 space-y-2 text-xs sm:text-sm">
-            <div class="flex items-center justify-between gap-3">
-              <div>
-                <span class="font-bold text-forest block">Estimasi Total Bayar</span>
-                <span id="modal-zone-pill" class="inline-block mt-1 px-2.5 py-0.5 rounded-full bg-sage-light text-sage-dark text-[11px] font-semibold">1–15 km</span>
-              </div>
-              <span id="modal-summary-grandtotal" class="font-serif text-2xl sm:text-3xl font-bold text-coral-dark">Rp0</span>
+            <div class="flex items-center justify-between">
+              <span class="text-muted">Harga Produk (<span id="modal-summary-qty">1</span>x)</span>
+              <span id="modal-summary-subtotal" class="font-semibold text-forest">Rp0</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-muted">Ongkos Kirim <span id="modal-zone-pill" class="inline-block ml-1 px-2 py-0.5 rounded-full bg-sage-light text-sage-dark text-[10px] font-semibold">1–15 km</span></span>
+              <span id="modal-summary-ongkir" class="font-semibold text-sage-dark">Rp0</span>
             </div>
             <p id="modal-shipping-error" class="hidden text-xs text-coral-dark font-medium pt-1"></p>
+            <div class="pt-2.5 border-t border-sage/20 flex items-baseline justify-between gap-3">
+              <span class="font-bold text-forest">Estimasi Total Bayar</span>
+              <span id="modal-summary-grandtotal" class="font-serif text-xl sm:text-2xl font-bold text-coral-dark">Rp0</span>
+            </div>
           </div>
 
           <a id="modal-wa-btn" href="#" target="_blank" rel="noopener noreferrer" class="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-coral hover:bg-coral-dark text-white text-sm font-semibold shadow-sm hover:shadow-md transition-all">
@@ -820,9 +825,13 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
       const qty = Math.max(1, parseInt(modalQtyInput.value || '1', 10));
       const subtotal = activeOrderProduct.price * qty;
 
+      document.getElementById('modal-summary-qty').textContent = String(qty);
+      document.getElementById('modal-summary-subtotal').textContent = formatRupiah(subtotal);
+
       if (orderDeliveryMode === 'pickup') {
         modalShippingError.classList.add('hidden');
-        document.getElementById('modal-zone-pill').textContent = 'Ambil Sendiri di Kantor (Gratis Ongkir)';
+        document.getElementById('modal-zone-pill').textContent = 'Ambil di Kantor';
+        document.getElementById('modal-summary-ongkir').textContent = 'Gratis';
         document.getElementById('modal-summary-grandtotal').textContent = formatRupiah(subtotal);
         modalWaBtn.href = createWhatsAppUrl(buildWhatsAppOrderMessage());
         return;
@@ -856,9 +865,13 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
         if (!data.available) {
           modalShippingError.textContent = data.message;
           modalShippingError.classList.remove('hidden');
+          document.getElementById('modal-summary-ongkir').textContent = 'Hubungi Admin';
           document.getElementById('modal-summary-grandtotal').textContent = formatRupiah(subtotal) + ' + Ongkir';
         } else {
           modalShippingError.classList.add('hidden');
+          document.getElementById('modal-summary-ongkir').textContent = data.is_free_shipping
+            ? 'Gratis'
+            : (formatRupiah(data.total_fee) + (data.note || ''));
           document.getElementById('modal-summary-grandtotal').textContent = formatRupiah(subtotal + (data.total_fee || 0));
         }
       } catch (err) {
