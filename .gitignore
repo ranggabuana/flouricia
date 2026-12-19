@@ -1,0 +1,7 @@
+# Abaikan konfigurasi database spesifik server (agar tidak tertimpa saat git pull)
+includes/db.config.php
+
+# Abaikan file unggahan lokal & log
+uploads/products/*
+!uploads/products/index.html
+data/store.json
