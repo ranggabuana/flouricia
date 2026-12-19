@@ -535,6 +535,9 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
               <button type="button" id="modal-slider-next" aria-label="Foto berikutnya" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 hover:bg-white text-forest shadow-md items-center justify-center transition-all">
                 <i data-lucide="chevron-right" class="w-4 h-4"></i>
               </button>
+              <button type="button" id="modal-zoom-btn" aria-label="Perbesar foto" title="Perbesar foto" class="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/90 hover:bg-white text-forest shadow flex items-center justify-center transition-all">
+                <i data-lucide="maximize-2" class="w-4 h-4"></i>
+              </button>
               <span id="modal-slider-counter" class="hidden absolute bottom-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-forest/75 text-white text-[11px] font-semibold">1 / 1</span>
             </div>
             <div id="modal-slider-thumbs" class="hidden flex items-center gap-2 overflow-x-auto pb-1"></div>
@@ -654,6 +657,36 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
     </div>
   </div>
 
+  <!-- MODAL PREVIEW GAMBAR PRODUK (LIGHTBOX) -->
+  <div id="image-preview-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-forest/95 backdrop-blur-sm p-3 sm:p-6">
+    <div class="relative w-full max-w-4xl h-full max-h-[92vh] flex flex-col items-center justify-between gap-3">
+      <!-- Header Lightbox -->
+      <div class="w-full flex items-center justify-between gap-3 text-white px-1 shrink-0">
+        <div class="min-w-0">
+          <h4 id="preview-modal-title" class="font-serif text-base sm:text-xl font-semibold truncate"></h4>
+          <p id="preview-modal-counter" class="text-xs text-white/75"></p>
+        </div>
+        <button id="close-image-preview" type="button" aria-label="Tutup preview" class="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors shrink-0">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Area Gambar Utama -->
+      <div id="preview-modal-stage" class="relative flex-1 w-full min-h-0 flex items-center justify-center">
+        <img id="preview-modal-img" src="" alt="Preview Foto Produk" class="max-h-full max-w-full object-contain rounded-2xl shadow-2xl select-none" />
+        <button type="button" id="preview-modal-prev" aria-label="Foto sebelumnya" class="hidden absolute left-1 sm:left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 hover:bg-white text-forest shadow-lg items-center justify-center transition-all">
+          <i data-lucide="chevron-left" class="w-5 h-5"></i>
+        </button>
+        <button type="button" id="preview-modal-next" aria-label="Foto berikutnya" class="hidden absolute right-1 sm:right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 hover:bg-white text-forest shadow-lg items-center justify-center transition-all">
+          <i data-lucide="chevron-right" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Thumbnail Strip -->
+      <div id="preview-modal-thumbs" class="hidden flex items-center gap-2 overflow-x-auto max-w-full py-1 px-2 shrink-0"></div>
+    </div>
+  </div>
+
   <script>
     const BUSINESS_CONFIG = {
       brandName: <?= json_encode((string) $shop['brand_name']) ?>,
@@ -695,9 +728,9 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
         const hasMulti = imgs.length > 1;
         return `
           <article class="group bg-white rounded-3xl overflow-hidden border border-sage/15 shadow-card hover:shadow-float transition-all duration-300 flex flex-col">
-            <div class="relative aspect-[4/3] overflow-hidden bg-sage-soft card-slider" data-slide="0" data-total="${imgs.length}">
+            <div class="relative aspect-[4/3] overflow-hidden bg-sage-soft card-slider" data-product-id="${product.id}" data-slide="0" data-total="${imgs.length}">
               <div class="card-slider-track flex h-full transition-transform duration-300 ease-out">
-                ${imgs.map((imgSrc, idx) => `<img src="${imgSrc}" alt="${product.name} (${idx + 1})" loading="lazy" class="w-full h-full object-cover shrink-0" />`).join('')}
+                ${imgs.map((imgSrc, idx) => `<img src="${imgSrc}" alt="${product.name} (${idx + 1})" loading="lazy" class="card-preview-trigger w-full h-full object-cover shrink-0 cursor-zoom-in" />`).join('')}
               </div>
               ${product.badge ? `<span class="absolute top-3.5 left-3.5 px-3 py-1 rounded-full text-[11px] font-bold shadow-sm ${product.badgeStyle}">${product.badge}</span>` : ''}
               ${product.discountPercent > 0 ? `<span class="absolute top-3.5 right-3.5 px-2.5 py-1 rounded-full text-[11px] font-bold shadow-sm bg-coral text-white">-${product.discountPercent}%</span>` : ''}
@@ -1148,7 +1181,7 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
       const hasMulti = modalSlideImages.length > 1;
 
       track.innerHTML = modalSlideImages
-        .map((src, idx) => `<img src="${src}" alt="${productName} (${idx + 1})" class="w-full h-full object-cover shrink-0" />`)
+        .map((src, idx) => `<img src="${src}" alt="${productName} (${idx + 1})" class="w-full h-full object-cover shrink-0 cursor-zoom-in" />`)
         .join('');
 
       prevBtn.classList.toggle('hidden', !hasMulti);
@@ -1222,6 +1255,17 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
         if (slider) goToCardSlide(slider, parseInt(dotBtn.dataset.dot || '0', 10));
         return;
       }
+      const previewImg = e.target.closest('.card-preview-trigger');
+      if (previewImg) {
+        const slider = previewImg.closest('.card-slider');
+        const prod = slider ? PRODUCTS.find((x) => x.id === slider.dataset.productId) : null;
+        if (prod) {
+          const imgs = Array.isArray(prod.images) && prod.images.length ? prod.images : [prod.image];
+          const curIdx = parseInt(slider.dataset.slide || '0', 10);
+          openImagePreview(imgs, curIdx, prod.name);
+        }
+        return;
+      }
 
       const btn = e.target.closest('.open-detail-btn');
       if (!btn) return;
@@ -1267,7 +1311,122 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
     };
     document.getElementById('close-product-modal').addEventListener('click', closeProductModal);
     productModal.addEventListener('click', (e) => { if (e.target === productModal) closeProductModal(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeProductModal(); });
+
+    // =========================================================================
+    // MODAL PREVIEW GAMBAR PRODUK (LIGHTBOX)
+    // =========================================================================
+    const imagePreviewModal = document.getElementById('image-preview-modal');
+    const previewModalImg = document.getElementById('preview-modal-img');
+    const previewModalTitle = document.getElementById('preview-modal-title');
+    const previewModalCounter = document.getElementById('preview-modal-counter');
+    const previewModalPrev = document.getElementById('preview-modal-prev');
+    const previewModalNext = document.getElementById('preview-modal-next');
+    const previewModalThumbs = document.getElementById('preview-modal-thumbs');
+    let previewImages = [];
+    let previewIndex = 0;
+
+    function renderImagePreviewSlide() {
+      const total = previewImages.length;
+      if (total === 0) return;
+      previewIndex = ((previewIndex % total) + total) % total;
+      previewModalImg.src = previewImages[previewIndex];
+      previewModalCounter.textContent = total > 1 ? `Foto ${previewIndex + 1} dari ${total}` : 'Foto Produk';
+      document.querySelectorAll('#preview-modal-thumbs button').forEach((btn, idx) => {
+        btn.classList.toggle('ring-2', idx === previewIndex);
+        btn.classList.toggle('ring-coral', idx === previewIndex);
+        btn.classList.toggle('opacity-100', idx === previewIndex);
+        btn.classList.toggle('opacity-55', idx !== previewIndex);
+      });
+    }
+
+    function openImagePreview(images, startIdx = 0, title = '') {
+      previewImages = Array.isArray(images) && images.length ? images : [];
+      if (previewImages.length === 0) return;
+      previewIndex = startIdx;
+      previewModalTitle.textContent = title || 'Preview Foto Produk';
+      const hasMulti = previewImages.length > 1;
+
+      previewModalPrev.classList.toggle('hidden', !hasMulti);
+      previewModalPrev.classList.toggle('flex', hasMulti);
+      previewModalNext.classList.toggle('hidden', !hasMulti);
+      previewModalNext.classList.toggle('flex', hasMulti);
+      previewModalThumbs.classList.toggle('hidden', !hasMulti);
+
+      if (hasMulti) {
+        previewModalThumbs.innerHTML = previewImages
+          .map((src, idx) => `
+            <button type="button" data-preview-thumb="${idx}" class="w-14 h-14 rounded-xl overflow-hidden border border-white/25 shrink-0 transition-all opacity-55 hover:opacity-90">
+              <img src="${src}" alt="Thumb ${idx + 1}" class="w-full h-full object-cover" />
+            </button>
+          `)
+          .join('');
+      } else {
+        previewModalThumbs.innerHTML = '';
+      }
+
+      renderImagePreviewSlide();
+      imagePreviewModal.classList.remove('hidden');
+      imagePreviewModal.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+      lucide.createIcons();
+    }
+
+    function closeImagePreview() {
+      imagePreviewModal.classList.add('hidden');
+      imagePreviewModal.classList.remove('flex');
+      if (productModal.classList.contains('hidden')) {
+        document.body.style.overflow = '';
+      }
+    }
+
+    document.getElementById('close-image-preview').addEventListener('click', closeImagePreview);
+    imagePreviewModal.addEventListener('click', (e) => {
+      if (e.target === imagePreviewModal || e.target === document.getElementById('preview-modal-stage')) {
+        closeImagePreview();
+      }
+    });
+    previewModalPrev.addEventListener('click', () => { previewIndex -= 1; renderImagePreviewSlide(); });
+    previewModalNext.addEventListener('click', () => { previewIndex += 1; renderImagePreviewSlide(); });
+    previewModalThumbs.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-preview-thumb]');
+      if (!btn) return;
+      previewIndex = parseInt(btn.dataset.previewThumb || '0', 10);
+      renderImagePreviewSlide();
+    });
+
+    // Klik gambar di detail modal atau tombol perbesar untuk buka preview lightbox
+    document.getElementById('modal-slider-track').addEventListener('click', () => {
+      if (activeOrderProduct) {
+        openImagePreview(modalSlideImages, modalSlideIndex, activeOrderProduct.name);
+      }
+    });
+    document.getElementById('modal-zoom-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (activeOrderProduct) {
+        openImagePreview(modalSlideImages, modalSlideIndex, activeOrderProduct.name);
+      }
+    });
+
+    // Touch swipe di modal preview
+    let previewTouchStartX = 0;
+    imagePreviewModal.addEventListener('touchstart', (e) => { previewTouchStartX = e.changedTouches[0].screenX; }, { passive: true });
+    imagePreviewModal.addEventListener('touchend', (e) => {
+      if (previewImages.length <= 1) return;
+      const diff = e.changedTouches[0].screenX - previewTouchStartX;
+      if (Math.abs(diff) > 35) {
+        previewIndex += (diff < 0 ? 1 : -1);
+        renderImagePreviewSlide();
+      }
+    }, { passive: true });
+
+    document.addEventListener('keydown', (e) => {
+      if (!imagePreviewModal.classList.contains('hidden')) {
+        if (e.key === 'Escape') { closeImagePreview(); return; }
+        if (e.key === 'ArrowLeft' && previewImages.length > 1) { previewIndex -= 1; renderImagePreviewSlide(); return; }
+        if (e.key === 'ArrowRight' && previewImages.length > 1) { previewIndex += 1; renderImagePreviewSlide(); return; }
+      }
+      if (e.key === 'Escape') closeProductModal();
+    });
 
     const closeAnn = document.getElementById('close-announcement');
     if (closeAnn) closeAnn.addEventListener('click', () => document.getElementById('announcement-bar').classList.add('hidden'));
