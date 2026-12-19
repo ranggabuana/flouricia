@@ -365,11 +365,10 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
 
         <div id="catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7"></div>
 
-        <div class="mt-12 text-center reveal">
-          <button id="toggle-all-products" type="button" class="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-white hover:bg-sage-soft text-forest border border-sage/40 text-sm font-semibold shadow-sm transition-all">
-            <span id="toggle-all-label">Lihat Semua Produk</span>
-            <i id="toggle-all-icon" data-lucide="chevron-down" class="w-4 h-4 transition-transform"></i>
-          </button>
+        <!-- Pagination Katalog -->
+        <div id="catalog-pagination-wrap" class="mt-10 flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 border-t border-sage/15">
+          <p id="catalog-pagination-info" class="text-xs sm:text-sm text-muted"></p>
+          <div id="catalog-pagination" class="flex flex-wrap items-center justify-center gap-1.5"></div>
         </div>
       </div>
     </section>
@@ -783,74 +782,122 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
     }
 
     // =========================================================================
-    // KATALOG DINAMIS
+    // KATALOG DINAMIS + PAGINATION
     // =========================================================================
     let activeCategory = 'all';
-    let showAllProducts = false;
+    let catalogPage = 1;
+    const CATALOG_PER_PAGE = 6;
     const catalogGrid = document.getElementById('catalog-grid');
-    const toggleAllBtn = document.getElementById('toggle-all-products');
-    const toggleAllLabel = document.getElementById('toggle-all-label');
-    const toggleAllIcon = document.getElementById('toggle-all-icon');
+    const catalogPaginationWrap = document.getElementById('catalog-pagination-wrap');
+    const catalogPaginationInfo = document.getElementById('catalog-pagination-info');
+    const catalogPagination = document.getElementById('catalog-pagination');
 
-    function renderCatalog() {
-      const filtered = PRODUCTS.filter((item) => {
-        if (activeCategory !== 'all') return item.category === activeCategory;
-        return showAllProducts ? true : item.featured;
-      });
+    function renderCatalog(scrollToSection = false) {
+      let filtered = PRODUCTS.filter((item) => activeCategory === 'all' ? true : item.category === activeCategory);
+      if (activeCategory === 'all') {
+        filtered = [...filtered].sort((a, b) => Number(b.featured) - Number(a.featured));
+      }
 
-      catalogGrid.innerHTML = filtered.map((product) => {
-        const imgs = Array.isArray(product.images) && product.images.length ? product.images : [product.image];
-        const hasMulti = imgs.length > 1;
-        return `
-          <article class="group bg-white rounded-3xl overflow-hidden border border-sage/15 shadow-card hover:shadow-float transition-all duration-300 flex flex-col">
-            <div class="relative aspect-[4/3] overflow-hidden bg-sage-soft card-slider" data-product-id="${product.id}" data-slide="0" data-total="${imgs.length}">
-              <div class="card-slider-track flex h-full transition-transform duration-300 ease-out">
-                ${imgs.map((imgSrc, idx) => `<img src="${imgSrc}" alt="${product.name} (${idx + 1})" loading="lazy" class="card-preview-trigger w-full h-full object-cover shrink-0 cursor-zoom-in" />`).join('')}
-              </div>
-              ${product.badge ? `<span class="absolute top-3.5 left-3.5 px-3 py-1 rounded-full text-[11px] font-bold shadow-sm ${product.badgeStyle}">${product.badge}</span>` : ''}
-              ${product.discountPercent > 0 ? `<span class="absolute top-3.5 right-3.5 px-2.5 py-1 rounded-full text-[11px] font-bold shadow-sm bg-coral text-white">-${product.discountPercent}%</span>` : ''}
-              ${hasMulti ? `
-                <button type="button" data-dir="-1" aria-label="Foto sebelumnya" class="card-slide-btn absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 hover:bg-white text-forest shadow flex items-center justify-center opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                  <i data-lucide="chevron-left" class="w-4 h-4"></i>
-                </button>
-                <button type="button" data-dir="1" aria-label="Foto berikutnya" class="card-slide-btn absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 hover:bg-white text-forest shadow flex items-center justify-center opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                  <i data-lucide="chevron-right" class="w-4 h-4"></i>
-                </button>
-                <div class="absolute bottom-2.5 inset-x-0 flex items-center justify-center gap-1.5 pointer-events-auto">
-                  ${imgs.map((_, idx) => `<button type="button" data-dot="${idx}" aria-label="Foto ${idx + 1}" class="card-slide-dot h-1.5 rounded-full transition-all ${idx === 0 ? 'w-4 bg-white' : 'w-1.5 bg-white/60'}"></button>`).join('')}
-                </div>
-              ` : ''}
-            </div>
-            <div class="p-6 flex flex-col flex-1">
-              <span class="text-xs font-medium text-sage-dark">${product.category}</span>
-              <h3 class="mt-1 font-serif text-xl font-semibold text-forest">${product.name}</h3>
-              ${product.discountPercent > 0
-                ? `<div class="mt-2 flex flex-wrap items-baseline gap-2">
-                     <span class="text-xs sm:text-sm text-muted line-through">${product.originalPriceFormatted}</span>
-                     <span class="font-serif text-lg font-bold text-coral-dark">${product.priceFormatted}</span>
-                   </div>`
-                : `<p class="mt-2 font-serif text-lg font-bold text-coral-dark">${product.priceFormatted}</p>`}
-              <div class="mt-5 pt-4 border-t border-sage/15 flex items-center gap-2.5 mt-auto">
-                <button type="button" data-product-id="${product.id}" class="open-detail-btn flex-1 px-4 py-2.5 rounded-full bg-sage-soft hover:bg-sage-light text-forest text-xs sm:text-sm font-semibold transition-colors">Lihat Detail</button>
-                <button type="button" data-product-id="${product.id}" class="open-detail-btn flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-coral hover:bg-coral-dark text-white text-xs sm:text-sm font-semibold transition-colors">Pesan <i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i></button>
-              </div>
-            </div>
-          </article>
+      const total = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(total / CATALOG_PER_PAGE));
+      if (catalogPage > totalPages) catalogPage = totalPages;
+      if (catalogPage < 1) catalogPage = 1;
+
+      const startIdx = (catalogPage - 1) * CATALOG_PER_PAGE;
+      const pageItems = filtered.slice(startIdx, startIdx + CATALOG_PER_PAGE);
+
+      if (pageItems.length === 0) {
+        catalogGrid.innerHTML = `
+          <div class="col-span-full py-12 text-center bg-white rounded-3xl border border-sage/15 text-muted text-sm">
+            Belum ada produk pada kategori ini.
+          </div>
         `;
-      }).join('');
-
-      if (activeCategory !== 'all') {
-        toggleAllBtn.classList.add('hidden');
       } else {
-        toggleAllBtn.classList.remove('hidden');
-        toggleAllLabel.textContent = showAllProducts ? 'Tampilkan Lebih Sedikit' : 'Lihat Semua Produk';
-        toggleAllIcon.style.transform = showAllProducts ? 'rotate(180deg)' : 'rotate(0deg)';
+        catalogGrid.innerHTML = pageItems.map((product) => {
+          const imgs = Array.isArray(product.images) && product.images.length ? product.images : [product.image];
+          const hasMulti = imgs.length > 1;
+          return `
+            <article class="group bg-white rounded-3xl overflow-hidden border border-sage/15 shadow-card hover:shadow-float transition-all duration-300 flex flex-col">
+              <div class="relative aspect-[4/3] overflow-hidden bg-sage-soft card-slider" data-product-id="${product.id}" data-slide="0" data-total="${imgs.length}">
+                <div class="card-slider-track flex h-full transition-transform duration-300 ease-out">
+                  ${imgs.map((imgSrc, idx) => `<img src="${imgSrc}" alt="${product.name} (${idx + 1})" loading="lazy" class="card-preview-trigger w-full h-full object-cover shrink-0 cursor-zoom-in" />`).join('')}
+                </div>
+                ${product.badge ? `<span class="absolute top-3.5 left-3.5 px-3 py-1 rounded-full text-[11px] font-bold shadow-sm ${product.badgeStyle}">${product.badge}</span>` : ''}
+                ${product.discountPercent > 0 ? `<span class="absolute top-3.5 right-3.5 px-2.5 py-1 rounded-full text-[11px] font-bold shadow-sm bg-coral text-white">-${product.discountPercent}%</span>` : ''}
+                ${hasMulti ? `
+                  <button type="button" data-dir="-1" aria-label="Foto sebelumnya" class="card-slide-btn absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 hover:bg-white text-forest shadow flex items-center justify-center opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                    <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                  </button>
+                  <button type="button" data-dir="1" aria-label="Foto berikutnya" class="card-slide-btn absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 hover:bg-white text-forest shadow flex items-center justify-center opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                    <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                  </button>
+                  <div class="absolute bottom-2.5 inset-x-0 flex items-center justify-center gap-1.5 pointer-events-auto">
+                    ${imgs.map((_, idx) => `<button type="button" data-dot="${idx}" aria-label="Foto ${idx + 1}" class="card-slide-dot h-1.5 rounded-full transition-all ${idx === 0 ? 'w-4 bg-white' : 'w-1.5 bg-white/60'}"></button>`).join('')}
+                  </div>
+                ` : ''}
+              </div>
+              <div class="p-6 flex flex-col flex-1">
+                <span class="text-xs font-medium text-sage-dark">${product.category}</span>
+                <h3 class="mt-1 font-serif text-xl font-semibold text-forest">${product.name}</h3>
+                ${product.discountPercent > 0
+                  ? `<div class="mt-2 flex flex-wrap items-baseline gap-2">
+                       <span class="text-xs sm:text-sm text-muted line-through">${product.originalPriceFormatted}</span>
+                       <span class="font-serif text-lg font-bold text-coral-dark">${product.priceFormatted}</span>
+                     </div>`
+                  : `<p class="mt-2 font-serif text-lg font-bold text-coral-dark">${product.priceFormatted}</p>`}
+                <div class="mt-5 pt-4 border-t border-sage/15 flex items-center gap-2.5 mt-auto">
+                  <button type="button" data-product-id="${product.id}" class="open-detail-btn flex-1 px-4 py-2.5 rounded-full bg-sage-soft hover:bg-sage-light text-forest text-xs sm:text-sm font-semibold transition-colors">Lihat Detail</button>
+                  <button type="button" data-product-id="${product.id}" class="open-detail-btn flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-coral hover:bg-coral-dark text-white text-xs sm:text-sm font-semibold transition-colors">Pesan <i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
+
+      if (total === 0) {
+        catalogPaginationWrap.classList.add('hidden');
+      } else {
+        catalogPaginationWrap.classList.remove('hidden');
+        const from = startIdx + 1;
+        const to = Math.min(startIdx + CATALOG_PER_PAGE, total);
+        catalogPaginationInfo.textContent = `Menampilkan ${from}–${to} dari ${total} produk`;
+
+        if (totalPages <= 1) {
+          catalogPagination.innerHTML = '';
+        } else {
+          const btns = [];
+          btns.push(`
+            <button type="button" data-cat-page="${catalogPage - 1}" ${catalogPage <= 1 ? 'disabled' : ''} aria-label="Halaman sebelumnya" class="w-9 h-9 rounded-full border border-sage/25 bg-white text-forest flex items-center justify-center text-xs font-semibold transition-colors ${catalogPage <= 1 ? 'opacity-40 cursor-not-allowed' : 'hover:bg-sage-soft'}">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+          `);
+          for (let p = 1; p <= totalPages; p++) {
+            const active = p === catalogPage;
+            btns.push(`
+              <button type="button" data-cat-page="${p}" class="w-9 h-9 rounded-full text-xs sm:text-sm font-semibold transition-colors ${active ? 'bg-forest text-ivory shadow-sm' : 'bg-white border border-sage/25 text-forest hover:bg-sage-soft'}">
+                ${p}
+              </button>
+            `);
+          }
+          btns.push(`
+            <button type="button" data-cat-page="${catalogPage + 1}" ${catalogPage >= totalPages ? 'disabled' : ''} aria-label="Halaman berikutnya" class="w-9 h-9 rounded-full border border-sage/25 bg-white text-forest flex items-center justify-center text-xs font-semibold transition-colors ${catalogPage >= totalPages ? 'opacity-40 cursor-not-allowed' : 'hover:bg-sage-soft'}">
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+          `);
+          catalogPagination.innerHTML = btns.join('');
+        }
+      }
+
+      if (scrollToSection) {
+        document.getElementById('katalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
       lucide.createIcons();
     }
 
     function setActiveFilter(category) {
       activeCategory = category;
+      catalogPage = 1;
       document.querySelectorAll('.filter-btn').forEach((btn) => {
         const sel = btn.dataset.filter === category;
         btn.classList.toggle('bg-forest', sel);
@@ -858,12 +905,17 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
         btn.classList.toggle('bg-white', !sel);
         btn.classList.toggle('text-forest', !sel);
       });
-      renderCatalog();
+      renderCatalog(false);
     }
 
     document.querySelectorAll('.filter-btn').forEach((btn) => btn.addEventListener('click', () => setActiveFilter(btn.dataset.filter)));
     document.querySelectorAll('.category-jump').forEach((link) => link.addEventListener('click', () => setActiveFilter(link.dataset.filterTarget)));
-    toggleAllBtn.addEventListener('click', () => { showAllProducts = !showAllProducts; renderCatalog(); });
+    catalogPagination.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-cat-page]');
+      if (!btn || btn.disabled) return;
+      catalogPage = parseInt(btn.dataset.catPage || '1', 10);
+      renderCatalog(true);
+    });
 
     // =========================================================================
     // POPUP PEMESANAN PRODUK + PETA JARAK PP + TEMPLATE WHATSAPP DINAMIS
