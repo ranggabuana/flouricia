@@ -208,7 +208,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $productId = trim((string) ($_POST['product_id'] ?? ''));
         $name = trim((string) ($_POST['name'] ?? ''));
         $category = trim((string) ($_POST['category'] ?? 'Hand Bouquet'));
-        $price = max(0, (int) ($_POST['price'] ?? 0));
+        $rawPrice = preg_replace('/\D+/', '', (string) ($_POST['price'] ?? ''));
+        $price = $rawPrice !== '' ? (int) $rawPrice : 0;
+        $rawDiscount = preg_replace('/\D+/', '', (string) ($_POST['discount_percent'] ?? ''));
+        $discountPercent = max(0, min(99, $rawDiscount !== '' ? (int) $rawDiscount : 0));
         $badge = trim((string) ($_POST['badge'] ?? ''));
         $image = trim((string) ($_POST['image'] ?? ''));
         $description = trim((string) ($_POST['description'] ?? ''));
@@ -240,6 +243,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     'name' => $name,
                     'category' => $category,
                     'price' => $price,
+                    'discount_percent' => $discountPercent,
                     'badge' => $badge,
                     'image' => $image,
                     'description' => $description,
@@ -254,6 +258,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                         $p['name'] = $name;
                         $p['category'] = $category;
                         $p['price'] = $price;
+                        $p['discount_percent'] = $discountPercent;
                         $p['badge'] = $badge;
                         $p['image'] = $image;
                         $p['description'] = $description;
@@ -1814,10 +1819,15 @@ $categoriesJson = json_encode($categoryRows, JSON_UNESCAPED_UNICODE | JSON_UNESC
           </div>
         </div>
 
-        <div class="grid sm:grid-cols-2 gap-4">
+        <div class="grid sm:grid-cols-3 gap-4">
           <div>
-            <label for="pm-price" class="block text-xs font-semibold text-slate-700 mb-1.5">Harga (Rp) *</label>
-            <input id="pm-price" type="number" step="5000" min="1000" name="price" required placeholder="350000" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" />
+            <label for="pm-price" class="block text-xs font-semibold text-slate-700 mb-1.5">Harga Asli (Rp) *</label>
+            <input id="pm-price" type="text" inputmode="numeric" name="price" required placeholder="350.000" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" />
+          </div>
+          <div>
+            <label for="pm-discount" class="block text-xs font-semibold text-slate-700 mb-1.5">Diskon (%)</label>
+            <input id="pm-discount" type="text" inputmode="numeric" maxlength="2" name="discount_percent" placeholder="0" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" />
+            <p id="pm-final-price-preview" class="text-[11px] text-emerald-600 font-semibold mt-1 hidden"></p>
           </div>
           <div>
             <label for="pm-badge" class="block text-xs font-semibold text-slate-700 mb-1.5">Label / Badge (Opsional)</label>
@@ -2174,6 +2184,46 @@ $categoriesJson = json_encode($categoryRows, JSON_UNESCAPED_UNICODE | JSON_UNESC
       });
     }
 
+    const pmPriceInput = document.getElementById('pm-price');
+    const pmDiscountInput = document.getElementById('pm-discount');
+    const pmFinalPricePreview = document.getElementById('pm-final-price-preview');
+
+    function formatDigitsWithDots(raw) {
+      const digits = String(raw || '').replace(/\D+/g, '');
+      if (!digits) return '';
+      return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+
+    function updateDiscountPreview() {
+      if (!pmPriceInput || !pmDiscountInput || !pmFinalPricePreview) return;
+      const priceVal = parseInt(pmPriceInput.value.replace(/\D+/g, '') || '0', 10);
+      const discVal = Math.min(99, Math.max(0, parseInt(pmDiscountInput.value.replace(/\D+/g, '') || '0', 10)));
+      if (priceVal > 0 && discVal > 0) {
+        const finalPrice = Math.round((priceVal * (100 - discVal)) / 100);
+        pmFinalPricePreview.textContent = 'Harga diskon: ' + formatRupiah(finalPrice);
+        pmFinalPricePreview.classList.remove('hidden');
+      } else {
+        pmFinalPricePreview.textContent = '';
+        pmFinalPricePreview.classList.add('hidden');
+      }
+    }
+
+    if (pmPriceInput) {
+      pmPriceInput.addEventListener('input', () => {
+        pmPriceInput.value = formatDigitsWithDots(pmPriceInput.value);
+        updateDiscountPreview();
+      });
+    }
+
+    if (pmDiscountInput) {
+      pmDiscountInput.addEventListener('input', () => {
+        let digits = pmDiscountInput.value.replace(/\D+/g, '');
+        if (digits !== '' && parseInt(digits, 10) > 99) digits = '99';
+        pmDiscountInput.value = digits;
+        updateDiscountPreview();
+      });
+    }
+
     function openProductModal(productId = null) {
       const product = productId ? ALL_PRODUCTS.find((p) => p.id === productId) : null;
       document.getElementById('product-modal-title').textContent = product ? 'Edit Produk' : 'Tambah Produk Baru';
@@ -2182,7 +2232,9 @@ $categoriesJson = json_encode($categoryRows, JSON_UNESCAPED_UNICODE | JSON_UNESC
       document.getElementById('pm-id').value = product ? product.id : '';
       document.getElementById('pm-name').value = product ? product.name : '';
       document.getElementById('pm-category').value = product ? product.category : 'Hand Bouquet';
-      document.getElementById('pm-price').value = product ? product.price : '';
+      pmPriceInput.value = product ? formatDigitsWithDots(product.price) : '';
+      pmDiscountInput.value = product && product.discount_percent > 0 ? String(product.discount_percent) : '';
+      updateDiscountPreview();
       document.getElementById('pm-badge').value = product ? (product.badge || '') : '';
       document.getElementById('pm-image').value = product ? (product.image || '') : '';
       if (pmImageFile) pmImageFile.value = '';
@@ -2756,7 +2808,17 @@ $categoriesJson = json_encode($categoryRows, JSON_UNESCAPED_UNICODE | JSON_UNESC
                 </div>
               </td>
               <td class="py-3.5 px-4 text-slate-500">${escapeHtml(p.category)}</td>
-              <td class="py-3.5 px-4 font-bold text-emerald-600">${formatRupiah(p.price)}</td>
+              <td class="py-3.5 px-4">
+                ${Number(p.discount_percent || 0) > 0
+                  ? `<div class="flex flex-col">
+                       <div class="flex items-center gap-1.5">
+                         <span class="text-xs text-slate-400 line-through">${formatRupiah(p.price)}</span>
+                         <span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-bold">-${Number(p.discount_percent)}%</span>
+                       </div>
+                       <span class="font-bold text-emerald-600">${formatRupiah(Math.round((p.price * (100 - Number(p.discount_percent))) / 100))}</span>
+                     </div>`
+                  : `<span class="font-bold text-emerald-600">${formatRupiah(p.price)}</span>`}
+              </td>
               <td class="py-3.5 px-4">
                 <span class="text-xs px-2.5 py-1 rounded-lg font-semibold ${p.active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">
                   ${p.active ? 'Aktif' : 'Nonaktif'}

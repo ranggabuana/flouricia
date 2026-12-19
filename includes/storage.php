@@ -345,6 +345,7 @@ function load_store_data(): array
             'name' => (string) $p['name'],
             'category' => (string) $p['category'],
             'price' => (int) $p['price'],
+            'discount_percent' => max(0, min(99, (int) ($p['discount_percent'] ?? 0))),
             'badge' => (string) ($p['badge'] ?? ''),
             'image' => (string) ($p['image'] ?? ''),
             'description' => (string) ($p['description'] ?? ''),
@@ -517,8 +518,8 @@ function save_store_data(array $data): bool
         // 5. products (sync all)
         $pdo->exec('DELETE FROM products');
         $stmtProd = $pdo->prepare('
-            INSERT INTO products (id, name, category, price, badge, image, description, featured, needs_car, active)
-            VALUES (:id, :name, :category, :price, :badge, :image, :description, :featured, :needs_car, :active)
+            INSERT INTO products (id, name, category, price, discount_percent, badge, image, description, featured, needs_car, active)
+            VALUES (:id, :name, :category, :price, :discount_percent, :badge, :image, :description, :featured, :needs_car, :active)
         ');
         foreach (($data['products'] ?? []) as $p) {
             $stmtProd->execute([
@@ -526,6 +527,7 @@ function save_store_data(array $data): bool
                 ':name' => (string) $p['name'],
                 ':category' => (string) $p['category'],
                 ':price' => (int) $p['price'],
+                ':discount_percent' => max(0, min(99, (int) ($p['discount_percent'] ?? 0))),
                 ':badge' => (string) ($p['badge'] ?? ''),
                 ':image' => (string) ($p['image'] ?? ''),
                 ':description' => (string) ($p['description'] ?? ''),
@@ -783,4 +785,14 @@ function calculate_shipping_fee(
         'zone_label' => $zoneLabel,
         'note' => $note,
     ];
+}
+
+function get_effective_product_price(array $product): int
+{
+    $price = max(0, (int) ($product['price'] ?? 0));
+    $discountPercent = max(0, min(99, (int) ($product['discount_percent'] ?? 0)));
+    if ($discountPercent <= 0) {
+        return $price;
+    }
+    return (int) round($price * (100 - $discountPercent) / 100);
 }

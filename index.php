@@ -27,12 +27,18 @@ $productsJson = json_encode(array_map(static function (array $p): array {
         'popular' => 'bg-butter text-forest',
         default => 'bg-forest text-ivory',
     };
+    $originalPrice = (int) $p['price'];
+    $discountPercent = max(0, min(99, (int) ($p['discount_percent'] ?? 0)));
+    $effectivePrice = get_effective_product_price($p);
     return [
         'id' => (string) $p['id'],
         'name' => (string) $p['name'],
         'category' => (string) $p['category'],
-        'price' => (int) $p['price'],
-        'priceFormatted' => format_rupiah((int) $p['price']),
+        'price' => $effectivePrice,
+        'priceFormatted' => format_rupiah($effectivePrice),
+        'originalPrice' => $originalPrice,
+        'originalPriceFormatted' => format_rupiah($originalPrice),
+        'discountPercent' => $discountPercent,
         'badge' => $badge,
         'badgeStyle' => $badgeStyle,
         'image' => (string) $p['image'],
@@ -522,6 +528,10 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
           <div class="flex items-center justify-between gap-3">
             <div>
               <p class="text-xs text-muted">Harga Satuan</p>
+              <div id="modal-discount-wrap" class="hidden items-center gap-1.5 mt-0.5">
+                <span id="modal-original-price" class="text-xs text-muted line-through"></span>
+                <span id="modal-discount-badge" class="px-2 py-0.5 rounded-full bg-blush-light text-coral-dark text-[10px] font-bold"></span>
+              </div>
               <p id="modal-price" class="font-serif text-2xl font-bold text-coral-dark"></p>
             </div>
             <!-- Qty Selector -->
@@ -672,11 +682,17 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
             <div class="relative aspect-[4/3] overflow-hidden bg-sage-soft">
               <img src="${product.image}" alt="${product.name}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
               ${product.badge ? `<span class="absolute top-3.5 left-3.5 px-3 py-1 rounded-full text-[11px] font-bold shadow-sm ${product.badgeStyle}">${product.badge}</span>` : ''}
+              ${product.discountPercent > 0 ? `<span class="absolute top-3.5 right-3.5 px-2.5 py-1 rounded-full text-[11px] font-bold shadow-sm bg-coral text-white">-${product.discountPercent}%</span>` : ''}
             </div>
             <div class="p-6 flex flex-col flex-1">
               <span class="text-xs font-medium text-sage-dark">${product.category}</span>
               <h3 class="mt-1 font-serif text-xl font-semibold text-forest">${product.name}</h3>
-              <p class="mt-2 font-serif text-lg font-bold text-coral-dark">${product.priceFormatted}</p>
+              ${product.discountPercent > 0
+                ? `<div class="mt-2 flex flex-wrap items-baseline gap-2">
+                     <span class="text-xs sm:text-sm text-muted line-through">${product.originalPriceFormatted}</span>
+                     <span class="font-serif text-lg font-bold text-coral-dark">${product.priceFormatted}</span>
+                   </div>`
+                : `<p class="mt-2 font-serif text-lg font-bold text-coral-dark">${product.priceFormatted}</p>`}
               <div class="mt-5 pt-4 border-t border-sage/15 flex items-center gap-2.5 mt-auto">
                 <button type="button" data-product-id="${product.id}" class="open-detail-btn flex-1 px-4 py-2.5 rounded-full bg-sage-soft hover:bg-sage-light text-forest text-xs sm:text-sm font-semibold transition-colors">Lihat Detail</button>
                 <button type="button" data-product-id="${product.id}" class="open-detail-btn flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-coral hover:bg-coral-dark text-white text-xs sm:text-sm font-semibold transition-colors">Pesan <i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i></button>
@@ -1071,6 +1087,16 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
       document.getElementById('modal-category').textContent = p.category;
       document.getElementById('modal-title').textContent = p.name;
       document.getElementById('modal-price').textContent = p.priceFormatted;
+      const discWrap = document.getElementById('modal-discount-wrap');
+      if (p.discountPercent > 0) {
+        document.getElementById('modal-original-price').textContent = p.originalPriceFormatted;
+        document.getElementById('modal-discount-badge').textContent = `-${p.discountPercent}%`;
+        discWrap.classList.remove('hidden');
+        discWrap.classList.add('flex');
+      } else {
+        discWrap.classList.add('hidden');
+        discWrap.classList.remove('flex');
+      }
       document.getElementById('modal-description').textContent = p.description;
       document.getElementById('modal-car-note').classList.toggle('hidden', !p.needsCar);
 
