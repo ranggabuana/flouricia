@@ -565,11 +565,57 @@ $categoriesJson = json_encode($categoryRows, JSON_UNESCAPED_UNICODE | JSON_UNESC
 
     <!-- Navigation Links -->
     <nav id="sidebar-menu-list" class="flex-1 overflow-y-auto sidebar-scroll px-3 py-2 space-y-1 text-[13px]">
+      <!-- Dasbor Utama -->
+      <?php $isDash = $tab === 'dashboard'; ?>
+      <a
+        href="index.php?tab=dashboard"
+        data-menu-label="dasbor utama"
+        class="sidebar-item flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-colors <?= $isDash ? 'bg-emerald-50 text-emerald-700 font-semibold border border-emerald-100' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium' ?>"
+      >
+        <span class="flex items-center gap-3 min-w-0">
+          <i data-lucide="layout-grid" class="w-4 h-4 shrink-0 <?= $isDash ? 'text-emerald-600' : 'text-slate-400' ?>"></i>
+          <span class="truncate">Dasbor Utama</span>
+        </span>
+      </a>
+
+      <!-- Menu Produk (Parent dengan Submenu Katalog Produk & Kategori Produk) -->
+      <?php $isProdukGroup = in_array($tab, ['products', 'categories'], true); ?>
+      <div class="sidebar-group" data-group-labels="produk katalog produk kategori produk">
+        <button
+          id="produk-menu-toggle"
+          type="button"
+          aria-expanded="<?= $isProdukGroup ? 'true' : 'false' ?>"
+          class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-colors <?= $isProdukGroup ? 'bg-emerald-50/70 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium' ?>"
+        >
+          <span class="flex items-center gap-3 min-w-0">
+            <i data-lucide="shopping-bag" class="w-4 h-4 shrink-0 <?= $isProdukGroup ? 'text-emerald-600' : 'text-slate-400' ?>"></i>
+            <span class="truncate">Produk</span>
+          </span>
+          <i id="produk-menu-chevron" data-lucide="chevron-down" class="w-3.5 h-3.5 shrink-0 transition-transform duration-200 <?= $isProdukGroup ? 'rotate-180 text-emerald-600' : 'text-slate-400' ?>"></i>
+        </button>
+
+        <div id="produk-submenu" class="<?= $isProdukGroup ? 'flex' : 'hidden' ?> flex-col pl-7 pr-1 pt-1 pb-1 space-y-1">
+          <a
+            href="index.php?tab=products"
+            data-menu-label="katalog produk"
+            class="sidebar-item flex items-center gap-2.5 px-3 py-2 rounded-xl text-[12.5px] transition-colors <?= $tab === 'products' ? 'bg-emerald-50 text-emerald-700 font-semibold border border-emerald-100' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium' ?>"
+          >
+            <span class="w-1.5 h-1.5 rounded-full <?= $tab === 'products' ? 'bg-emerald-600' : 'bg-slate-300' ?>"></span>
+            <span class="truncate">Katalog Produk</span>
+          </a>
+          <a
+            href="index.php?tab=categories"
+            data-menu-label="kategori produk"
+            class="sidebar-item flex items-center gap-2.5 px-3 py-2 rounded-xl text-[12.5px] transition-colors <?= $tab === 'categories' ? 'bg-emerald-50 text-emerald-700 font-semibold border border-emerald-100' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium' ?>"
+          >
+            <span class="w-1.5 h-1.5 rounded-full <?= $tab === 'categories' ? 'bg-emerald-600' : 'bg-slate-300' ?>"></span>
+            <span class="truncate">Kategori Produk</span>
+          </a>
+        </div>
+      </div>
+
       <?php
       $navItems = [
-          ['id' => 'dashboard', 'label' => 'Dasbor Utama', 'icon' => 'layout-grid', 'chevron' => false, 'badge' => 0],
-          ['id' => 'products', 'label' => 'Katalog Produk', 'icon' => 'shopping-bag', 'chevron' => true, 'badge' => 0],
-          ['id' => 'categories', 'label' => 'Kategori Produk', 'icon' => 'tags', 'chevron' => true, 'badge' => 0],
           ['id' => 'shipping', 'label' => 'Pengiriman & Ongkir', 'icon' => 'truck', 'chevron' => true, 'badge' => 0],
           ['id' => 'orders', 'label' => 'Pemesanan & Bayar', 'icon' => 'credit-card', 'chevron' => true, 'badge' => 0],
           ['id' => 'messages', 'label' => 'Pesan Hubungi Kami', 'icon' => 'inbox', 'chevron' => false, 'badge' => $unreadCount],
@@ -2881,6 +2927,20 @@ $categoriesJson = json_encode($categoryRows, JSON_UNESCAPED_UNICODE | JSON_UNESC
     if (closeMobileBtn) closeMobileBtn.addEventListener('click', () => setMobileSidebar(false));
     if (backdrop) backdrop.addEventListener('click', () => setMobileSidebar(false));
 
+    // Produk submenu toggle
+    const produkToggle = document.getElementById('produk-menu-toggle');
+    const produkSubmenu = document.getElementById('produk-submenu');
+    const produkChevron = document.getElementById('produk-menu-chevron');
+    if (produkToggle && produkSubmenu) {
+      produkToggle.addEventListener('click', () => {
+        const isHidden = produkSubmenu.classList.contains('hidden');
+        produkSubmenu.classList.toggle('hidden', !isHidden);
+        produkSubmenu.classList.toggle('flex', isHidden);
+        produkToggle.setAttribute('aria-expanded', String(isHidden));
+        if (produkChevron) produkChevron.classList.toggle('rotate-180', isHidden);
+      });
+    }
+
     const menuSearch = document.getElementById('menu-search-input');
     if (menuSearch) {
       menuSearch.addEventListener('input', () => {
@@ -2888,6 +2948,15 @@ $categoriesJson = json_encode($categoryRows, JSON_UNESCAPED_UNICODE | JSON_UNESC
         document.querySelectorAll('.sidebar-item').forEach((item) => {
           const label = item.dataset.menuLabel || '';
           item.classList.toggle('hidden', q !== '' && !label.includes(q));
+        });
+        document.querySelectorAll('.sidebar-group').forEach((grp) => {
+          const gLabels = grp.dataset.groupLabels || '';
+          const match = q === '' || gLabels.includes(q);
+          grp.classList.toggle('hidden', !match);
+          if (q !== '' && match && produkSubmenu) {
+            produkSubmenu.classList.remove('hidden');
+            produkSubmenu.classList.add('flex');
+          }
         });
       });
     }
