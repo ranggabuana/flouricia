@@ -105,8 +105,8 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <style>
-    html { scroll-behavior: smooth; overflow-x: hidden; }
-    body { background-color: #FFFDF8; color: #263B32; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; overflow-x: hidden; max-width: 100vw; }
+    html { scroll-behavior: smooth; overflow-x: clip; }
+    body { background-color: #FFFDF8; color: #263B32; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; overflow-x: clip; max-width: 100vw; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     .reveal { opacity: 0; transform: translateY(20px); transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1); }
@@ -1591,15 +1591,24 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
     window.addEventListener('scroll', syncBottomNavActive, { passive: true });
     syncBottomNavActive();
 
-    // Back to Top button visibility & smooth scroll
+    // Sticky header shadow + Back to Top button visibility
+    const siteHeader = document.getElementById('site-header');
     const backToTopBtn = document.getElementById('back-to-top');
-    if (backToTopBtn) {
-      window.addEventListener('scroll', () => {
+    window.addEventListener('scroll', () => {
+      if (siteHeader) {
+        const scrolled = window.scrollY > 12;
+        siteHeader.classList.toggle('shadow-soft', scrolled);
+        siteHeader.classList.toggle('bg-ivory/95', scrolled);
+        siteHeader.classList.toggle('bg-ivory/90', !scrolled);
+      }
+      if (backToTopBtn) {
         const show = window.scrollY > 400;
         backToTopBtn.classList.toggle('opacity-0', !show);
         backToTopBtn.classList.toggle('pointer-events-none', !show);
         backToTopBtn.classList.toggle('translate-y-3', !show);
-      }, { passive: true });
+      }
+    }, { passive: true });
+    if (backToTopBtn) {
       backToTopBtn.addEventListener('click', () => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       });
