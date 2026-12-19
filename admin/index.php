@@ -1426,7 +1426,7 @@ $categoriesJson = json_encode($categoryRows, JSON_UNESCAPED_UNICODE | JSON_UNESC
           <div class="grid sm:grid-cols-2 gap-4">
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1.5">Alamat Toko</label>
-              <input type="text" name="address" value="<?= e($shop['address']) ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
+              <input id="shop-address-input" type="text" name="address" value="<?= e($shop['address']) ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1.5">Jam Operasional</label>
@@ -1434,20 +1434,47 @@ $categoriesJson = json_encode($categoryRows, JSON_UNESCAPED_UNICODE | JSON_UNESC
             </div>
           </div>
 
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1.5">URL Embed Google Maps</label>
-            <input type="url" name="maps_embed_url" value="<?= e($shop['maps_embed_url']) ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
+          <!-- Peta Interaktif + Pencarian Area & Suggestion untuk Lat/Lng -->
+          <div class="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Pin Lokasi Toko di Peta (Latitude &amp; Longitude)</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Cari area/alamat (akan muncul suggestion otomatis), klik peta, atau geser pin untuk menentukan koordinat.</p>
+              </div>
+              <button type="button" id="shop-gps-btn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition-colors self-start shrink-0">
+                <i data-lucide="locate-fixed" class="w-4 h-4 text-emerald-600"></i>
+                <span>Lokasi Saya</span>
+              </button>
+            </div>
+
+            <div class="relative">
+              <div class="flex flex-col sm:flex-row gap-2">
+                <div class="relative flex-1">
+                  <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                  <input id="shop-map-search" type="text" autocomplete="off" placeholder="Ketik nama jalan, kecamatan, atau kota (muncul saran otomatis)..." class="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" />
+                </div>
+                <button type="button" id="shop-search-btn" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition-colors shrink-0">Cari di Peta</button>
+              </div>
+              <div id="shop-map-suggestions" class="hidden absolute left-0 right-0 mt-1.5 bg-white rounded-2xl border border-slate-200 shadow-xl z-30 max-h-56 overflow-y-auto divide-y divide-slate-100"></div>
+            </div>
+
+            <div id="shop-map" class="w-full h-72 rounded-2xl border border-slate-200 z-10"></div>
+
+            <div class="grid sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Latitude Toko</label>
+                <input id="shop-lat" type="number" step="0.000001" name="store_lat" value="<?= e((string) ($shop['store_lat'] ?? -6.2)) ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-mono" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Longitude Toko</label>
+                <input id="shop-lng" type="number" step="0.000001" name="store_lng" value="<?= e((string) ($shop['store_lng'] ?? 106.816666)) ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-mono" />
+              </div>
+            </div>
           </div>
 
-          <div class="grid sm:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Latitude Toko</label>
-              <input type="number" step="0.000001" name="store_lat" value="<?= e((string) ($shop['store_lat'] ?? -6.2)) ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Longitude Toko</label>
-              <input type="number" step="0.000001" name="store_lng" value="<?= e((string) ($shop['store_lng'] ?? 106.816666)) ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
-            </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">URL Embed Google Maps (Otomatis Terisi dari Peta / Bisa Diedit)</label>
+            <input id="shop-maps-embed" type="url" name="maps_embed_url" value="<?= e($shop['maps_embed_url']) ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
           </div>
 
           <div class="flex justify-end">
@@ -2796,65 +2823,132 @@ $categoriesJson = json_encode($categoryRows, JSON_UNESCAPED_UNICODE | JSON_UNESC
     }
 
     // =========================================================================
-    // PETA INTERAKTIF LOKASI KANTOR / WORKSHOP (LEAFLET + OPENSTREETMAP)
+    // REUSABLE PETA INTERAKTIF + PENCARIAN AREA & SUGGESTION (SHOP & SHIPPING)
     // =========================================================================
-    const workshopMapEl = document.getElementById('workshop-map');
-    if (workshopMapEl && typeof L !== 'undefined') {
-      const latInput = document.getElementById('workshop-lat');
-      const lngInput = document.getElementById('workshop-lng');
-      const addrInput = document.getElementById('workshop-address-input');
-      const searchInput = document.getElementById('workshop-map-search');
-      const searchBtn = document.getElementById('workshop-search-btn');
-      const gpsBtn = document.getElementById('admin-gps-btn');
+    function initAdminLocationPicker(cfg) {
+      const mapEl = document.getElementById(cfg.mapId);
+      if (!mapEl || typeof L === 'undefined') return;
+
+      const latInput = document.getElementById(cfg.latId);
+      const lngInput = document.getElementById(cfg.lngId);
+      const addrInput = document.getElementById(cfg.addrId);
+      const embedInput = cfg.embedId ? document.getElementById(cfg.embedId) : null;
+      const searchInput = document.getElementById(cfg.searchId);
+      const searchBtn = document.getElementById(cfg.searchBtnId);
+      const suggBox = cfg.suggestionsId ? document.getElementById(cfg.suggestionsId) : null;
+      const gpsBtn = document.getElementById(cfg.gpsBtnId);
 
       const initLat = parseFloat(latInput.value) || -6.200000;
       const initLng = parseFloat(lngInput.value) || 106.816666;
 
-      const map = L.map('workshop-map').setView([initLat, initLng], 14);
+      const map = L.map(cfg.mapId).setView([initLat, initLng], 14);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap contributors',
         maxZoom: 19,
       }).addTo(map);
 
       const marker = L.marker([initLat, initLng], { draggable: true }).addTo(map);
-      marker.bindPopup('<strong>Lokasi Kantor / Workshop</strong>').openPopup();
+      marker.bindPopup(`<strong>${escapeHtml(cfg.popupTitle)}</strong>`).openPopup();
 
-      function setWorkshopPoint(lat, lng, pan = true) {
+      function setPoint(lat, lng, pan = true) {
         const fLat = Number(lat).toFixed(6);
         const fLng = Number(lng).toFixed(6);
         latInput.value = fLat;
         lngInput.value = fLng;
+        if (embedInput) {
+          embedInput.value = `https://www.google.com/maps?q=${fLat},${fLng}&output=embed`;
+        }
         marker.setLatLng([lat, lng]);
         if (pan) map.setView([lat, lng], 15);
       }
 
-      map.on('click', (e) => setWorkshopPoint(e.latlng.lat, e.latlng.lng, false));
+      map.on('click', (e) => setPoint(e.latlng.lat, e.latlng.lng, false));
       marker.on('dragend', () => {
         const pos = marker.getLatLng();
-        setWorkshopPoint(pos.lat, pos.lng, false);
+        setPoint(pos.lat, pos.lng, false);
       });
 
       [latInput, lngInput].forEach((inp) => {
         inp.addEventListener('change', () => {
           const la = parseFloat(latInput.value);
           const ln = parseFloat(lngInput.value);
-          if (!isNaN(la) && !isNaN(ln)) setWorkshopPoint(la, ln, true);
+          if (!isNaN(la) && !isNaN(ln)) setPoint(la, ln, true);
         });
       });
 
-      async function searchWorkshopLocation() {
+      function hideSugg() {
+        if (suggBox) suggBox.classList.add('hidden');
+      }
+
+      let debounceTimer = null;
+      let abortCtrl = null;
+
+      async function fetchSuggestions(q) {
+        if (!suggBox) return;
+        if (abortCtrl) abortCtrl.abort();
+        abortCtrl = new AbortController();
+
+        suggBox.innerHTML = '<div class="px-4 py-3 text-xs text-slate-400">Mencari saran area...</div>';
+        suggBox.classList.remove('hidden');
+
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=id&q=${encodeURIComponent(q)}`,
+            { signal: abortCtrl.signal }
+          );
+          const items = await res.json();
+          if (!items || items.length === 0) {
+            suggBox.innerHTML = '<div class="px-4 py-3 text-xs text-slate-400">Area tidak ditemukan. Coba kata kunci lain.</div>';
+            return;
+          }
+
+          suggBox.innerHTML = items.map((item, idx) => `
+            <button type="button" data-loc-idx="${idx}" class="w-full px-4 py-2.5 text-left hover:bg-emerald-50/60 transition-colors flex items-start gap-2.5">
+              <i data-lucide="map-pin" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+              <span class="text-xs text-slate-700 leading-snug line-clamp-2">${escapeHtml(item.display_name)}</span>
+            </button>
+          `).join('');
+
+          suggBox.querySelectorAll('button[data-loc-idx]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const chosen = items[Number(btn.dataset.locIdx)];
+              if (!chosen) return;
+              searchInput.value = chosen.display_name;
+              if (addrInput) addrInput.value = chosen.display_name;
+              hideSugg();
+              setPoint(parseFloat(chosen.lat), parseFloat(chosen.lon), true);
+            });
+          });
+          lucide.createIcons();
+        } catch (err) {
+          if (err.name !== 'AbortError') hideSugg();
+        }
+      }
+
+      if (searchInput && suggBox) {
+        searchInput.addEventListener('input', () => {
+          clearTimeout(debounceTimer);
+          const q = searchInput.value.trim();
+          if (q.length < 3) { hideSugg(); return; }
+          debounceTimer = setTimeout(() => fetchSuggestions(q), 350);
+        });
+        document.addEventListener('click', (e) => {
+          if (!suggBox.contains(e.target) && e.target !== searchInput) hideSugg();
+        });
+      }
+
+      async function searchSingleLocation() {
         const q = searchInput.value.trim();
         if (!q) return;
+        hideSugg();
         searchBtn.disabled = true;
         searchBtn.textContent = 'Mencari...';
         try {
-          const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`);
+          const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=id&q=${encodeURIComponent(q)}`);
           const data = await res.json();
           if (data && data.length > 0) {
-            setWorkshopPoint(parseFloat(data[0].lat), parseFloat(data[0].lon), true);
-            if (addrInput && data[0].display_name) {
-              addrInput.value = data[0].display_name;
-            }
+            setPoint(parseFloat(data[0].lat), parseFloat(data[0].lon), true);
+            if (addrInput && data[0].display_name) addrInput.value = data[0].display_name;
           } else {
             Swal.fire({ icon: 'info', title: 'Lokasi Tidak Ditemukan', text: 'Coba ketik nama jalan, kecamatan, atau kota yang lebih umum.', confirmButtonColor: '#059669' });
           }
@@ -2866,22 +2960,46 @@ $categoriesJson = json_encode($categoryRows, JSON_UNESCAPED_UNICODE | JSON_UNESC
         }
       }
 
-      if (searchBtn) searchBtn.addEventListener('click', searchWorkshopLocation);
+      if (searchBtn) searchBtn.addEventListener('click', searchSingleLocation);
       if (searchInput) {
         searchInput.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter') { e.preventDefault(); searchWorkshopLocation(); }
+          if (e.key === 'Enter') { e.preventDefault(); searchSingleLocation(); }
         });
       }
 
       if (gpsBtn && navigator.geolocation) {
         gpsBtn.addEventListener('click', () => {
           navigator.geolocation.getCurrentPosition(
-            (pos) => setWorkshopPoint(pos.coords.latitude, pos.coords.longitude, true),
+            (pos) => setPoint(pos.coords.latitude, pos.coords.longitude, true),
             () => Swal.fire({ icon: 'warning', title: 'Izin Lokasi Ditolak', text: 'Silakan izinkan akses lokasi di browser atau klik langsung di peta.', confirmButtonColor: '#059669' })
           );
         });
       }
     }
+
+    initAdminLocationPicker({
+      mapId: 'workshop-map',
+      latId: 'workshop-lat',
+      lngId: 'workshop-lng',
+      addrId: 'workshop-address-input',
+      searchId: 'workshop-map-search',
+      searchBtnId: 'workshop-search-btn',
+      gpsBtnId: 'admin-gps-btn',
+      popupTitle: 'Lokasi Kantor / Workshop',
+    });
+
+    initAdminLocationPicker({
+      mapId: 'shop-map',
+      latId: 'shop-lat',
+      lngId: 'shop-lng',
+      addrId: 'shop-address-input',
+      embedId: 'shop-maps-embed',
+      searchId: 'shop-map-search',
+      searchBtnId: 'shop-search-btn',
+      suggestionsId: 'shop-map-suggestions',
+      gpsBtnId: 'shop-gps-btn',
+      popupTitle: 'Lokasi Toko',
+    });
 
     // =========================================================================
     // TEMPLATE WHATSAPP PLACEHOLDER HELPER (TAB ORDERS)
