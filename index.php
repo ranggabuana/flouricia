@@ -469,6 +469,16 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
     </div>
   </nav>
 
+  <!-- BACK TO TOP BUTTON (Di atas floating bottom nav pada mobile) -->
+  <button
+    id="back-to-top"
+    type="button"
+    aria-label="Kembali ke atas"
+    class="fixed bottom-24 right-4 lg:bottom-6 lg:right-6 z-40 w-11 h-11 rounded-full bg-forest hover:bg-sage-dark text-ivory shadow-float flex items-center justify-center opacity-0 pointer-events-none translate-y-3 transition-all duration-300"
+  >
+    <i data-lucide="arrow-up" class="w-5 h-5"></i>
+  </button>
+
   <!-- MODAL PEMESANAN PRODUK + PERHITUNGAN BIAYA JARAK PP (UPAH TRIP + BBM) -->
   <div id="product-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4 bg-forest/65 backdrop-blur-sm" role="dialog" aria-modal="true">
     <div class="relative w-full max-w-4xl bg-ivory rounded-3xl overflow-hidden shadow-float border border-sage/20 max-h-[94vh] flex flex-col">
@@ -1058,6 +1068,20 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
     }
     window.addEventListener('scroll', syncBottomNavActive, { passive: true });
     syncBottomNavActive();
+
+    // Back to Top button visibility & smooth scroll
+    const backToTopBtn = document.getElementById('back-to-top');
+    if (backToTopBtn) {
+      window.addEventListener('scroll', () => {
+        const show = window.scrollY > 400;
+        backToTopBtn.classList.toggle('opacity-0', !show);
+        backToTopBtn.classList.toggle('pointer-events-none', !show);
+        backToTopBtn.classList.toggle('translate-y-3', !show);
+      }, { passive: true });
+      backToTopBtn.addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }
 
     renderCatalog();
     lucide.createIcons();
