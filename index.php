@@ -192,61 +192,136 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
   </header>
 
   <main>
-    <!-- C. HERO SECTION -->
-    <section id="home" class="relative overflow-hidden pt-10 pb-16 sm:pt-14 sm:pb-24 lg:pt-16 lg:pb-28">
-      <div aria-hidden="true" class="pointer-events-none absolute -top-24 -right-24 w-96 h-96 rounded-full bg-blush/30 blur-3xl"></div>
-      <div aria-hidden="true" class="pointer-events-none absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-sage/20 blur-3xl"></div>
+    <!-- C. HERO SECTION WITH SLIDER, FLORIST BACKGROUND & BOTANICAL PARTICLES -->
+    <?php
+      $heroSlides = [
+        [
+          'badge' => 'BLOOM WITH HAPPINESS',
+          'title' => 'Sampaikan Perasaanmu, Lewat Indahnya Rangkaian Bunga.',
+          'desc'  => 'Setiap bunga punya cerita. Kami merangkainya dengan sepenuh hati untuk menemani momen spesial, menyampaikan perhatian, dan menghadirkan senyum bagi orang tersayang.',
+          'bg'    => 'https://images.unsplash.com/photo-1526047932273-341f2a7631f9?auto=format&fit=crop&w=1800&q=85',
+          'card'  => 'https://images.unsplash.com/photo-1654672058458-b4acb0d7eb2c?auto=format&fit=crop&w=1000&q=85',
+          'mini'  => 'https://images.unsplash.com/photo-1629386255808-c3ceb405173c?auto=format&fit=crop&w=600&q=80',
+          'label' => 'Hand Bouquet Segar',
+        ],
+        [
+          'badge' => 'FRESH FLOWER COLLECTION',
+          'title' => 'Rangkaian Bunga Segar, Untuk Setiap Momen Istimewa.',
+          'desc'  => 'Pilihan mawar, lily, baby breath, hingga bunga musiman terbaik yang dirangkai artistik untuk ulang tahun, anniversary, wisuda, dan ungkapan terima kasih.',
+          'bg'    => 'https://images.unsplash.com/photo-1487530811176-3780de880c2d?auto=format&fit=crop&w=1800&q=85',
+          'card'  => 'https://images.unsplash.com/photo-1563241527-3004b7be0ffd?auto=format&fit=crop&w=1000&q=85',
+          'mini'  => 'https://images.unsplash.com/photo-1519378058457-4c29a0a2efac?auto=format&fit=crop&w=600&q=80',
+          'label' => 'Flower Box & Gift',
+        ],
+        [
+          'badge' => 'SAME-DAY FLORIST DELIVERY',
+          'title' => 'Elegan & Bermakna, Siap Kirim Tepat Waktu.',
+          'desc'  => 'Pesan praktis langsung via WhatsApp dengan estimasi ongkir transparan dari workshop kami. Pengiriman aman menggunakan kurir khusus.',
+          'bg'    => 'https://images.unsplash.com/photo-1455659817273-f96807779a8a?auto=format&fit=crop&w=1800&q=85',
+          'card'  => 'https://images.unsplash.com/photo-1525310072745-f49212b5ac6d?auto=format&fit=crop&w=1000&q=85',
+          'mini'  => 'https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=600&q=80',
+          'label' => 'Standing & Papan Bunga',
+        ],
+      ];
+    ?>
+    <section id="home" class="relative overflow-hidden pt-10 pb-16 sm:pt-14 sm:pb-24 lg:pt-16 lg:pb-28 bg-ivory">
+      <!-- Background Slides (Florist & Bouquet) -->
+      <div id="hero-bg-layer" aria-hidden="true" class="absolute inset-0 z-0">
+        <?php foreach ($heroSlides as $sIdx => $slide): ?>
+          <div class="hero-bg-slide absolute inset-0 transition-opacity duration-1000 ease-in-out <?= $sIdx === 0 ? 'opacity-100' : 'opacity-0' ?>" data-hero-bg="<?= $sIdx ?>">
+            <img src="<?= e($slide['bg']) ?>" alt="" class="w-full h-full object-cover scale-105" />
+            <div class="absolute inset-0 bg-gradient-to-r from-ivory via-ivory/90 to-ivory/55 sm:from-ivory/95 sm:via-ivory/85 sm:to-ivory/35"></div>
+            <div class="absolute inset-0 bg-gradient-to-t from-ivory via-transparent to-ivory/40"></div>
+          </div>
+        <?php endforeach; ?>
+      </div>
 
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
+      <!-- Dekorasi Glow & Botanical Blur -->
+      <div aria-hidden="true" class="pointer-events-none absolute -top-24 -right-24 w-96 h-96 rounded-full bg-blush/35 blur-3xl z-[1]"></div>
+      <div aria-hidden="true" class="pointer-events-none absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-sage/25 blur-3xl z-[1]"></div>
+
+      <!-- Animated Botanical Particles Canvas -->
+      <canvas id="hero-particles" aria-hidden="true" class="pointer-events-none absolute inset-0 w-full h-full z-[2]"></canvas>
+
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-10 items-center">
+          <!-- Kolom Kiri: Konten Slide Dinamis + CTA -->
           <div class="lg:col-span-6 min-w-0 space-y-6 sm:space-y-7">
-            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-blush-light border border-blush text-forest text-[11px] sm:text-xs font-semibold tracking-[0.16em] uppercase">
-              <span class="w-2 h-2 rounded-full bg-coral"></span>
-              <span>BLOOM WITH HAPPINESS</span>
+            <div class="relative min-h-[235px] sm:min-h-[260px]">
+              <?php foreach ($heroSlides as $sIdx => $slide): ?>
+                <div class="hero-text-slide transition-all duration-700 <?= $sIdx === 0 ? 'opacity-100 translate-y-0 relative' : 'opacity-0 translate-y-3 absolute inset-0 pointer-events-none' ?>" data-hero-text="<?= $sIdx ?>">
+                  <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/90 backdrop-blur-sm border border-blush text-forest text-[11px] sm:text-xs font-semibold tracking-[0.16em] uppercase shadow-sm">
+                    <span class="w-2 h-2 rounded-full bg-coral animate-pulse"></span>
+                    <span><?= e($slide['badge']) ?></span>
+                  </div>
+
+                  <h1 class="mt-5 font-serif text-[2rem] sm:text-5xl lg:text-[3.35rem] font-bold text-forest leading-[1.15] tracking-tight">
+                    <?= e($slide['title']) ?>
+                  </h1>
+
+                  <p class="mt-4 text-base sm:text-lg text-forest/75 leading-relaxed max-w-xl">
+                    <?= e($slide['desc']) ?>
+                  </p>
+                </div>
+              <?php endforeach; ?>
             </div>
-
-            <h1 class="font-serif text-[2rem] sm:text-5xl lg:text-[3.45rem] font-semibold text-forest leading-[1.15] tracking-tight">
-              Sampaikan Perasaanmu, Lewat Indahnya Rangkaian Bunga.
-            </h1>
-
-            <p class="text-base sm:text-lg text-muted leading-relaxed max-w-xl">
-              Setiap bunga punya cerita. Kami merangkainya dengan sepenuh hati untuk menemani momen spesial, menyampaikan perhatian, dan menghadirkan senyum bagi orang tersayang.
-            </p>
 
             <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 pt-1">
               <a href="#katalog" class="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-forest hover:bg-forest/90 text-ivory text-sm sm:text-base font-semibold shadow-soft hover:shadow-float transition-all">
                 <span>Jelajahi Katalog</span>
                 <i data-lucide="arrow-right" class="w-4 h-4"></i>
               </a>
-              <a href="<?= e($waDefaultHref) ?>" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-white hover:bg-sage-soft text-forest border border-sage/40 text-sm sm:text-base font-semibold shadow-sm transition-all">
+              <a href="<?= e($waDefaultHref) ?>" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-white/95 hover:bg-sage-soft text-forest border border-sage/40 text-sm sm:text-base font-semibold shadow-sm transition-all">
                 <i data-lucide="message-circle" class="w-4 h-4 text-sage-dark"></i>
                 <span>Konsultasi via WhatsApp</span>
               </a>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-5 border-t border-sage/20">
+            <!-- Kontrol Slider Hero -->
+            <div class="flex items-center gap-3 pt-1">
+              <button type="button" id="hero-prev-btn" aria-label="Slide sebelumnya" class="w-9 h-9 rounded-full bg-white/90 hover:bg-white border border-sage/30 text-forest shadow-sm flex items-center justify-center transition-all">
+                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+              </button>
+              <div id="hero-dots" class="flex items-center gap-2">
+                <?php foreach ($heroSlides as $sIdx => $slide): ?>
+                  <button type="button" data-hero-dot="<?= $sIdx ?>" aria-label="Slide <?= $sIdx + 1 ?>" class="hero-dot h-2 rounded-full transition-all <?= $sIdx === 0 ? 'w-7 bg-coral' : 'w-2 bg-forest/25 hover:bg-forest/45' ?>"></button>
+                <?php endforeach; ?>
+              </div>
+              <button type="button" id="hero-next-btn" aria-label="Slide berikutnya" class="w-9 h-9 rounded-full bg-white/90 hover:bg-white border border-sage/30 text-forest shadow-sm flex items-center justify-center transition-all">
+                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+              </button>
+              <span id="hero-slide-label" class="ml-1 text-xs font-semibold text-forest/70 hidden sm:inline"><?= e($heroSlides[0]['label']) ?></span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-5 border-t border-sage/25">
               <div class="flex items-center gap-2.5">
-                <span class="w-9 h-9 rounded-full bg-sage-light text-sage-dark flex items-center justify-center shrink-0"><i data-lucide="flower" class="w-4 h-4"></i></span>
+                <span class="w-9 h-9 rounded-full bg-sage-light text-sage-dark flex items-center justify-center shrink-0 shadow-sm"><i data-lucide="flower" class="w-4 h-4"></i></span>
                 <span class="text-sm font-medium text-forest">Fresh flowers, every day.</span>
               </div>
               <div class="flex items-center gap-2.5">
-                <span class="w-9 h-9 rounded-full bg-blush-light text-coral-dark flex items-center justify-center shrink-0"><i data-lucide="heart" class="w-4 h-4"></i></span>
+                <span class="w-9 h-9 rounded-full bg-blush-light text-coral-dark flex items-center justify-center shrink-0 shadow-sm"><i data-lucide="heart" class="w-4 h-4"></i></span>
                 <span class="text-sm font-medium text-forest">Dibuat dengan sepenuh hati.</span>
               </div>
               <div class="flex items-center gap-2.5">
-                <span class="w-9 h-9 rounded-full bg-butter-light text-forest flex items-center justify-center shrink-0"><i data-lucide="truck" class="w-4 h-4"></i></span>
+                <span class="w-9 h-9 rounded-full bg-butter-light text-forest flex items-center justify-center shrink-0 shadow-sm"><i data-lucide="truck" class="w-4 h-4"></i></span>
                 <span class="text-sm font-medium text-forest">Pengiriman aman &amp; tepat waktu.</span>
               </div>
             </div>
           </div>
 
+          <!-- Kolom Kanan: Slider Foto Bouquet Interaktif -->
           <div class="lg:col-span-6 min-w-0 relative">
             <div class="relative mx-auto max-w-lg lg:max-w-none">
               <div class="relative rounded-[2rem] overflow-hidden shadow-float border-4 border-white bg-sage-soft aspect-[4/5] sm:aspect-[5/5] lg:w-[86%] ml-auto">
-                <img src="https://images.unsplash.com/photo-1654672058458-b4acb0d7eb2c?auto=format&fit=crop&w=1000&q=85" alt="Rangkaian buket bunga segar dari <?= e($shop['brand_name']) ?>" class="w-full h-full object-cover" />
+                <?php foreach ($heroSlides as $sIdx => $slide): ?>
+                  <img src="<?= e($slide['card']) ?>" alt="<?= e($slide['label']) ?> dari <?= e($shop['brand_name']) ?>" class="hero-card-slide absolute inset-0 w-full h-full object-cover transition-all duration-700 <?= $sIdx === 0 ? 'opacity-100 scale-100' : 'opacity-0 scale-105' ?>" data-hero-card="<?= $sIdx ?>" />
+                <?php endforeach; ?>
+                <div class="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-forest/40 to-transparent pointer-events-none"></div>
               </div>
               <div class="hidden sm:block absolute -bottom-6 left-0 w-44 md:w-52 rounded-3xl overflow-hidden shadow-float border-4 border-white bg-blush-light aspect-[4/5]">
-                <img src="https://images.unsplash.com/photo-1629386255808-c3ceb405173c?auto=format&fit=crop&w=600&q=80" alt="Buket bunga matahari segar yang ceria" class="w-full h-full object-cover" />
+                <?php foreach ($heroSlides as $sIdx => $slide): ?>
+                  <img src="<?= e($slide['mini']) ?>" alt="Detail <?= e($slide['label']) ?>" class="hero-mini-slide absolute inset-0 w-full h-full object-cover transition-opacity duration-700 <?= $sIdx === 0 ? 'opacity-100' : 'opacity-0' ?>" data-hero-mini="<?= $sIdx ?>" />
+                <?php endforeach; ?>
               </div>
               <div class="absolute top-4 left-3 sm:top-6 sm:left-0 lg:-left-2 bg-white/95 backdrop-blur-sm px-3 py-2 sm:px-4 sm:py-3 rounded-2xl shadow-card border border-blush/50 flex items-center gap-2.5 sm:gap-3">
                 <span class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-blush-light text-coral-dark flex items-center justify-center shrink-0"><i data-lucide="heart" class="w-4 h-4 fill-coral/30"></i></span>
@@ -1528,6 +1603,154 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
       backToTopBtn.addEventListener('click', () => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       });
+    }
+
+    // =========================================================================
+    // HERO SLIDER & BOTANICAL PARTICLES CANVAS
+    // =========================================================================
+    const heroLabels = <?= json_encode(array_column($heroSlides, 'label'), JSON_UNESCAPED_UNICODE) ?>;
+    const heroBgSlides = document.querySelectorAll('.hero-bg-slide');
+    const heroTextSlides = document.querySelectorAll('.hero-text-slide');
+    const heroCardSlides = document.querySelectorAll('.hero-card-slide');
+    const heroMiniSlides = document.querySelectorAll('.hero-mini-slide');
+    const heroDots = document.querySelectorAll('.hero-dot');
+    const heroLabelEl = document.getElementById('hero-slide-label');
+    let heroIndex = 0;
+    let heroTimer = null;
+
+    function setHeroSlide(nextIdx) {
+      const total = heroBgSlides.length;
+      if (total === 0) return;
+      heroIndex = ((nextIdx % total) + total) % total;
+
+      heroBgSlides.forEach((el, i) => {
+        el.classList.toggle('opacity-100', i === heroIndex);
+        el.classList.toggle('opacity-0', i !== heroIndex);
+      });
+      heroTextSlides.forEach((el, i) => {
+        const active = i === heroIndex;
+        el.classList.toggle('opacity-100', active);
+        el.classList.toggle('translate-y-0', active);
+        el.classList.toggle('relative', active);
+        el.classList.toggle('opacity-0', !active);
+        el.classList.toggle('translate-y-3', !active);
+        el.classList.toggle('absolute', !active);
+        el.classList.toggle('inset-0', !active);
+        el.classList.toggle('pointer-events-none', !active);
+      });
+      heroCardSlides.forEach((el, i) => {
+        el.classList.toggle('opacity-100', i === heroIndex);
+        el.classList.toggle('scale-100', i === heroIndex);
+        el.classList.toggle('opacity-0', i !== heroIndex);
+        el.classList.toggle('scale-105', i !== heroIndex);
+      });
+      heroMiniSlides.forEach((el, i) => {
+        el.classList.toggle('opacity-100', i === heroIndex);
+        el.classList.toggle('opacity-0', i !== heroIndex);
+      });
+      heroDots.forEach((dot, i) => {
+        dot.classList.toggle('w-7', i === heroIndex);
+        dot.classList.toggle('bg-coral', i === heroIndex);
+        dot.classList.toggle('w-2', i !== heroIndex);
+        dot.classList.toggle('bg-forest/25', i !== heroIndex);
+      });
+      if (heroLabelEl && heroLabels[heroIndex]) {
+        heroLabelEl.textContent = heroLabels[heroIndex];
+      }
+    }
+
+    function startHeroAutoplay() {
+      stopHeroAutoplay();
+      heroTimer = setInterval(() => setHeroSlide(heroIndex + 1), 5500);
+    }
+    function stopHeroAutoplay() {
+      if (heroTimer) { clearInterval(heroTimer); heroTimer = null; }
+    }
+
+    document.getElementById('hero-prev-btn')?.addEventListener('click', () => { setHeroSlide(heroIndex - 1); startHeroAutoplay(); });
+    document.getElementById('hero-next-btn')?.addEventListener('click', () => { setHeroSlide(heroIndex + 1); startHeroAutoplay(); });
+    heroDots.forEach((dot) => {
+      dot.addEventListener('click', () => {
+        setHeroSlide(parseInt(dot.dataset.heroDot || '0', 10));
+        startHeroAutoplay();
+      });
+    });
+
+    const heroSectionEl = document.getElementById('home');
+    heroSectionEl?.addEventListener('mouseenter', stopHeroAutoplay);
+    heroSectionEl?.addEventListener('mouseleave', startHeroAutoplay);
+    let heroTouchStartX = 0;
+    heroSectionEl?.addEventListener('touchstart', (e) => { heroTouchStartX = e.changedTouches[0].screenX; }, { passive: true });
+    heroSectionEl?.addEventListener('touchend', (e) => {
+      const diff = e.changedTouches[0].screenX - heroTouchStartX;
+      if (Math.abs(diff) > 45) {
+        setHeroSlide(heroIndex + (diff < 0 ? 1 : -1));
+        startHeroAutoplay();
+      }
+    }, { passive: true });
+    startHeroAutoplay();
+
+    // Botanical Floating Petals & Pollen Particles
+    const heroCanvas = document.getElementById('hero-particles');
+    if (heroCanvas && heroSectionEl) {
+      const ctx = heroCanvas.getContext('2d');
+      const palette = ['rgba(233,141,131,0.45)', 'rgba(244,199,195,0.55)', 'rgba(143,175,139,0.42)', 'rgba(247,223,160,0.55)'];
+      let particles = [];
+
+      function resizeHeroCanvas() {
+        const rect = heroSectionEl.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        heroCanvas.width = rect.width * dpr;
+        heroCanvas.height = rect.height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const targetCount = rect.width < 640 ? 22 : 38;
+        particles = Array.from({ length: targetCount }, () => ({
+          x: Math.random() * rect.width,
+          y: Math.random() * rect.height,
+          r: 3.5 + Math.random() * 6.5,
+          vx: -0.25 + Math.random() * 0.5,
+          vy: 0.3 + Math.random() * 0.55,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.02,
+          sway: Math.random() * Math.PI * 2,
+          color: palette[Math.floor(Math.random() * palette.length)],
+          isPetal: Math.random() > 0.3,
+        }));
+      }
+
+      function animateHeroParticles() {
+        const w = heroSectionEl.clientWidth;
+        const h = heroSectionEl.clientHeight;
+        ctx.clearRect(0, 0, w, h);
+        for (const p of particles) {
+          p.sway += 0.02;
+          p.x += p.vx + Math.sin(p.sway) * 0.35;
+          p.y += p.vy;
+          p.rot += p.vRot;
+
+          if (p.y > h + 16) { p.y = -16; p.x = Math.random() * w; }
+          if (p.x > w + 16) p.x = -16;
+          if (p.x < -16) p.x = w + 16;
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          if (p.isPetal) {
+            ctx.ellipse(0, 0, p.r, p.r * 0.58, 0, 0, Math.PI * 2);
+          } else {
+            ctx.arc(0, 0, p.r * 0.42, 0, Math.PI * 2);
+          }
+          ctx.fill();
+          ctx.restore();
+        }
+        requestAnimationFrame(animateHeroParticles);
+      }
+
+      resizeHeroCanvas();
+      window.addEventListener('resize', resizeHeroCanvas);
+      requestAnimationFrame(animateHeroParticles);
     }
 
     renderCatalog();
