@@ -80,6 +80,8 @@ function get_default_store_data(): array
             'whatsapp_display' => '08xxxxxxxxxx',
             'instagram' => '@flouricia.id',
             'instagram_url' => 'https://instagram.com/flouricia.id',
+            'tiktok' => '@flouricia.id',
+            'tiktok_url' => 'https://tiktok.com/@flouricia.id',
             'email' => 'hello@flouricia.id',
             'address' => 'Alamat workshop / kantor Flouricia.id dapat diisi di sini',
             'operating_hours' => 'Senin–Sabtu, 08.00–17.00',
@@ -265,6 +267,8 @@ function load_store_data(): array
             'whatsapp_display' => (string) ($shopRow['whatsapp_display'] ?? '08xxxxxxxxxx'),
             'instagram' => (string) ($shopRow['instagram'] ?? ''),
             'instagram_url' => (string) ($shopRow['instagram_url'] ?? ''),
+            'tiktok' => (string) ($shopRow['tiktok'] ?? '@flouricia.id'),
+            'tiktok_url' => (string) ($shopRow['tiktok_url'] ?? 'https://tiktok.com/@flouricia.id'),
             'email' => (string) ($shopRow['email'] ?? ''),
             'address' => (string) ($shopRow['address'] ?? ''),
             'operating_hours' => (string) ($shopRow['operating_hours'] ?? ''),
@@ -345,11 +349,11 @@ function save_store_data(array $data): bool
         $stmtShop = $pdo->prepare('
             INSERT INTO shop_settings (
                 id, brand_name, tagline, workshop_name, announcement_enabled, announcement_text,
-                whatsapp, whatsapp_display, instagram, instagram_url, email, address,
+                whatsapp, whatsapp_display, instagram, instagram_url, tiktok, tiktok_url, email, address,
                 operating_hours, maps_embed_url, store_lat, store_lng
             ) VALUES (
                 1, :brand_name, :tagline, :workshop_name, :announcement_enabled, :announcement_text,
-                :whatsapp, :whatsapp_display, :instagram, :instagram_url, :email, :address,
+                :whatsapp, :whatsapp_display, :instagram, :instagram_url, :tiktok, :tiktok_url, :email, :address,
                 :operating_hours, :maps_embed_url, :store_lat, :store_lng
             )
             ON DUPLICATE KEY UPDATE
@@ -362,6 +366,8 @@ function save_store_data(array $data): bool
                 whatsapp_display = VALUES(whatsapp_display),
                 instagram = VALUES(instagram),
                 instagram_url = VALUES(instagram_url),
+                tiktok = VALUES(tiktok),
+                tiktok_url = VALUES(tiktok_url),
                 email = VALUES(email),
                 address = VALUES(address),
                 operating_hours = VALUES(operating_hours),
@@ -379,6 +385,8 @@ function save_store_data(array $data): bool
             ':whatsapp_display' => (string) ($shop['whatsapp_display'] ?? '08xxxxxxxxxx'),
             ':instagram' => (string) ($shop['instagram'] ?? ''),
             ':instagram_url' => (string) ($shop['instagram_url'] ?? ''),
+            ':tiktok' => (string) ($shop['tiktok'] ?? ''),
+            ':tiktok_url' => (string) ($shop['tiktok_url'] ?? ''),
             ':email' => (string) ($shop['email'] ?? ''),
             ':address' => (string) ($shop['address'] ?? ''),
             ':operating_hours' => (string) ($shop['operating_hours'] ?? ''),

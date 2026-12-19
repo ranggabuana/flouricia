@@ -317,6 +317,16 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
                   </span>
                   <div class="min-w-0"><p class="text-xs text-muted">Instagram</p><a href="<?= e($shop['instagram_url']) ?>" target="_blank" rel="noopener noreferrer" class="font-semibold text-forest hover:text-coral-dark break-all"><?= e($shop['instagram']) ?></a></div>
                 </div>
+                <?php if (!empty($shop['tiktok']) || !empty($shop['tiktok_url'])): ?>
+                <div class="flex items-start gap-3.5 min-w-0">
+                  <span class="w-10 h-10 rounded-2xl bg-sage-light text-forest flex items-center justify-center shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4" aria-hidden="true">
+                      <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/>
+                    </svg>
+                  </span>
+                  <div class="min-w-0"><p class="text-xs text-muted">TikTok</p><a href="<?= e($shop['tiktok_url'] ?? 'https://tiktok.com') ?>" target="_blank" rel="noopener noreferrer" class="font-semibold text-forest hover:text-sage-dark break-all"><?= e($shop['tiktok'] ?? '@flouricia.id') ?></a></div>
+                </div>
+                <?php endif; ?>
                 <div class="flex items-start gap-3.5 min-w-0">
                   <span class="w-10 h-10 rounded-2xl bg-butter-light text-forest flex items-center justify-center shrink-0"><i data-lucide="mail" class="w-4 h-4"></i></span>
                   <div class="min-w-0"><p class="text-xs text-muted">Email</p><a href="mailto:<?= e($shop['email']) ?>" class="font-semibold text-forest hover:text-sage-dark break-all"><?= e($shop['email']) ?></a></div>
@@ -390,6 +400,16 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
             <span class="font-serif text-xl font-semibold text-white"><?= e($shop['brand_name']) ?></span>
           </a>
           <p class="text-sm text-ivory/70 leading-relaxed">Boutique florist yang merangkai bunga segar berkualitas dengan sepenuh hati untuk setiap momen spesial Anda.</p>
+          <div class="flex items-center gap-2.5 pt-1">
+            <a href="<?= e($shop['instagram_url']) ?>" target="_blank" rel="noopener noreferrer" aria-label="Instagram <?= e($shop['brand_name']) ?>" class="w-9 h-9 rounded-full bg-white/10 hover:bg-coral text-white flex items-center justify-center transition-colors">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"></line></svg>
+            </a>
+            <?php if (!empty($shop['tiktok_url'])): ?>
+            <a href="<?= e($shop['tiktok_url']) ?>" target="_blank" rel="noopener noreferrer" aria-label="TikTok <?= e($shop['brand_name']) ?>" class="w-9 h-9 rounded-full bg-white/10 hover:bg-sage text-white flex items-center justify-center transition-colors">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/></svg>
+            </a>
+            <?php endif; ?>
+          </div>
         </div>
 
         <div>

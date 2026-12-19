@@ -166,12 +166,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $store['shop'] = [
             'brand_name' => trim((string) ($_POST['brand_name'] ?? 'Flouricia.id')) ?: 'Flouricia.id',
             'tagline' => trim((string) ($_POST['tagline'] ?? 'Boutique Florist')),
+            'workshop_name' => $store['shop']['workshop_name'] ?? 'Workshop & Kantor Flouricia.id',
             'announcement_enabled' => !empty($_POST['announcement_enabled']),
             'announcement_text' => trim((string) ($_POST['announcement_text'] ?? '')),
             'whatsapp' => $waRaw !== '' ? $waRaw : '628xxxxxxxxxx',
             'whatsapp_display' => trim((string) ($_POST['whatsapp_display'] ?? '08xxxxxxxxxx')),
             'instagram' => trim((string) ($_POST['instagram'] ?? '@flouricia.id')),
             'instagram_url' => trim((string) ($_POST['instagram_url'] ?? 'https://instagram.com/flouricia.id')),
+            'tiktok' => trim((string) ($_POST['tiktok'] ?? '@flouricia.id')),
+            'tiktok_url' => trim((string) ($_POST['tiktok_url'] ?? 'https://tiktok.com/@flouricia.id')),
             'email' => trim((string) ($_POST['email'] ?? 'hello@flouricia.id')),
             'address' => trim((string) ($_POST['address'] ?? '')),
             'operating_hours' => trim((string) ($_POST['operating_hours'] ?? 'Senin–Sabtu, 08.00–17.00')),
@@ -1278,14 +1281,25 @@ $messagesJson = json_encode($contactMessages, JSON_UNESCAPED_UNICODE | JSON_UNES
             </div>
           </div>
 
-          <div class="grid sm:grid-cols-3 gap-4">
+          <div class="grid sm:grid-cols-2 gap-4">
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1.5">Instagram Handle</label>
-              <input type="text" name="instagram" value="<?= e($shop['instagram']) ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
+              <input type="text" name="instagram" value="<?= e($shop['instagram']) ?>" placeholder="@flouricia.id" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1.5">URL Instagram</label>
-              <input type="url" name="instagram_url" value="<?= e($shop['instagram_url']) ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
+              <input type="url" name="instagram_url" value="<?= e($shop['instagram_url']) ?>" placeholder="https://instagram.com/flouricia.id" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
+            </div>
+          </div>
+
+          <div class="grid sm:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">TikTok Handle</label>
+              <input type="text" name="tiktok" value="<?= e($shop['tiktok'] ?? '@flouricia.id') ?>" placeholder="@flouricia.id" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">URL TikTok</label>
+              <input type="url" name="tiktok_url" value="<?= e($shop['tiktok_url'] ?? 'https://tiktok.com/@flouricia.id') ?>" placeholder="https://tiktok.com/@flouricia.id" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1.5">Email Toko</label>

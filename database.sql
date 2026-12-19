@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS `shop_settings` (
   `whatsapp_display` VARCHAR(40) NOT NULL DEFAULT '08xxxxxxxxxx',
   `instagram` VARCHAR(80) NOT NULL DEFAULT '@flouricia.id',
   `instagram_url` VARCHAR(255) NOT NULL DEFAULT 'https://instagram.com/flouricia.id',
+  `tiktok` VARCHAR(80) NOT NULL DEFAULT '@flouricia.id',
+  `tiktok_url` VARCHAR(255) NOT NULL DEFAULT 'https://tiktok.com/@flouricia.id',
   `email` VARCHAR(120) NOT NULL DEFAULT 'hello@flouricia.id',
   `address` TEXT NULL,
   `operating_hours` VARCHAR(120) NOT NULL DEFAULT 'Senin–Sabtu, 08.00–17.00',
