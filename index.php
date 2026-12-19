@@ -93,8 +93,10 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <style>
-    html { scroll-behavior: smooth; }
-    body { background-color: #FFFDF8; color: #263B32; font-family: 'DM Sans', system-ui, sans-serif; overflow-x: hidden; }
+    html { scroll-behavior: smooth; overflow-x: hidden; }
+    body { background-color: #FFFDF8; color: #263B32; font-family: 'DM Sans', system-ui, sans-serif; overflow-x: hidden; max-width: 100vw; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     .reveal { opacity: 0; transform: translateY(20px); transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1); }
     .reveal.is-visible { opacity: 1; transform: translateY(0); }
     .faq-content { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.3s ease; }
@@ -107,11 +109,11 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
 
   <?php if (!empty($shop['announcement_enabled']) && trim((string) $shop['announcement_text']) !== ''): ?>
   <!-- A. ANNOUNCEMENT BAR -->
-  <div id="announcement-bar" class="bg-forest text-ivory text-xs sm:text-sm py-2.5 px-4 relative z-50">
+  <div id="announcement-bar" class="bg-forest text-ivory text-[11px] sm:text-sm py-2 sm:py-2.5 px-4 relative z-50">
     <div class="max-w-7xl mx-auto flex items-center justify-center gap-2 text-center pr-7">
-      <span class="inline-flex items-center gap-1.5 font-medium tracking-wide">
+      <span class="inline-flex items-center gap-1.5 font-medium tracking-wide leading-snug">
         <i data-lucide="sparkles" class="w-3.5 h-3.5 text-butter shrink-0"></i>
-        <span><?= e($shop['announcement_text']) ?></span>
+        <span class="line-clamp-2 sm:line-clamp-none"><?= e($shop['announcement_text']) ?></span>
       </span>
       <button id="close-announcement" type="button" aria-label="Tutup pengumuman" class="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-ivory/70 hover:text-ivory hover:bg-white/10 transition-colors">
         <i data-lucide="x" class="w-4 h-4"></i>
@@ -184,14 +186,14 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
       <div aria-hidden="true" class="pointer-events-none absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-sage/20 blur-3xl"></div>
 
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
-        <div class="grid lg:grid-cols-12 gap-12 lg:gap-10 items-center">
-          <div class="lg:col-span-6 space-y-7">
-            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-blush-light border border-blush text-forest text-xs font-semibold tracking-[0.16em] uppercase">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-10 items-center">
+          <div class="lg:col-span-6 min-w-0 space-y-6 sm:space-y-7">
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-blush-light border border-blush text-forest text-[11px] sm:text-xs font-semibold tracking-[0.16em] uppercase">
               <span class="w-2 h-2 rounded-full bg-coral"></span>
               <span>BLOOM WITH HAPPINESS</span>
             </div>
 
-            <h1 class="font-serif text-4xl sm:text-5xl lg:text-[3.45rem] font-semibold text-forest leading-[1.15] tracking-tight">
+            <h1 class="font-serif text-[2rem] sm:text-5xl lg:text-[3.45rem] font-semibold text-forest leading-[1.15] tracking-tight">
               Sampaikan Perasaanmu, Lewat Indahnya Rangkaian Bunga.
             </h1>
 
@@ -226,7 +228,7 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
             </div>
           </div>
 
-          <div class="lg:col-span-6 relative">
+          <div class="lg:col-span-6 min-w-0 relative">
             <div class="relative mx-auto max-w-lg lg:max-w-none">
               <div class="relative rounded-[2rem] overflow-hidden shadow-float border-4 border-white bg-sage-soft aspect-[4/5] sm:aspect-[5/5] lg:w-[86%] ml-auto">
                 <img src="https://images.unsplash.com/photo-1654672058458-b4acb0d7eb2c?auto=format&fit=crop&w=1000&q=85" alt="Rangkaian buket bunga segar dari <?= e($shop['brand_name']) ?>" class="w-full h-full object-cover" />
@@ -234,19 +236,19 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
               <div class="hidden sm:block absolute -bottom-6 left-0 w-44 md:w-52 rounded-3xl overflow-hidden shadow-float border-4 border-white bg-blush-light aspect-[4/5]">
                 <img src="https://images.unsplash.com/photo-1629386255808-c3ceb405173c?auto=format&fit=crop&w=600&q=80" alt="Buket bunga matahari segar yang ceria" class="w-full h-full object-cover" />
               </div>
-              <div class="absolute top-6 left-2 sm:left-0 lg:-left-2 bg-white/95 backdrop-blur-sm px-4 py-3 rounded-2xl shadow-card border border-blush/50 flex items-center gap-3">
-                <span class="w-9 h-9 rounded-full bg-blush-light text-coral-dark flex items-center justify-center"><i data-lucide="heart" class="w-4 h-4 fill-coral/30"></i></span>
+              <div class="absolute top-4 left-3 sm:top-6 sm:left-0 lg:-left-2 bg-white/95 backdrop-blur-sm px-3 py-2 sm:px-4 sm:py-3 rounded-2xl shadow-card border border-blush/50 flex items-center gap-2.5 sm:gap-3">
+                <span class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-blush-light text-coral-dark flex items-center justify-center shrink-0"><i data-lucide="heart" class="w-4 h-4 fill-coral/30"></i></span>
                 <div class="leading-tight">
-                  <p class="text-xs font-semibold text-forest">Made with Love</p>
-                  <p class="text-[11px] text-muted">Handcrafted by Florist</p>
+                  <p class="text-[11px] sm:text-xs font-semibold text-forest">Made with Love</p>
+                  <p class="text-[10px] sm:text-[11px] text-muted">Handcrafted by Florist</p>
                 </div>
               </div>
               <?php if (!empty($orders['free_greeting_card'])): ?>
-              <div class="absolute bottom-5 right-4 sm:-bottom-4 sm:right-6 bg-white/95 backdrop-blur-sm px-4 py-3 rounded-2xl shadow-card border border-sage/30 flex items-center gap-3">
-                <span class="w-9 h-9 rounded-full bg-sage-light text-sage-dark flex items-center justify-center"><i data-lucide="gift" class="w-4 h-4"></i></span>
+              <div class="absolute bottom-4 right-3 sm:-bottom-4 sm:right-6 bg-white/95 backdrop-blur-sm px-3 py-2 sm:px-4 sm:py-3 rounded-2xl shadow-card border border-sage/30 flex items-center gap-2.5 sm:gap-3">
+                <span class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-sage-light text-sage-dark flex items-center justify-center shrink-0"><i data-lucide="gift" class="w-4 h-4"></i></span>
                 <div class="leading-tight">
-                  <p class="text-xs font-semibold text-forest">Gratis Kartu Ucapan</p>
-                  <p class="text-[11px] text-muted">Setiap Pemesanan</p>
+                  <p class="text-[11px] sm:text-xs font-semibold text-forest">Gratis Kartu Ucapan</p>
+                  <p class="text-[10px] sm:text-[11px] text-muted">Setiap Pemesanan</p>
                 </div>
               </div>
               <?php endif; ?>
@@ -266,14 +268,14 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
             <p class="mt-2.5 text-muted text-base">Daftar produk dan harga diperbarui langsung dari panel admin kami.</p>
           </div>
 
-          <div id="catalog-filters" class="flex flex-wrap gap-2">
-            <button type="button" data-filter="all" class="filter-btn px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-forest text-ivory transition-colors">Semua</button>
-            <button type="button" data-filter="Hand Bouquet" class="filter-btn px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-forest border border-sage/25 hover:bg-sage-soft transition-colors">Hand Bouquet</button>
-            <button type="button" data-filter="Flower Box" class="filter-btn px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-forest border border-sage/25 hover:bg-sage-soft transition-colors">Flower Box</button>
-            <button type="button" data-filter="Standing Flower" class="filter-btn px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-forest border border-sage/25 hover:bg-sage-soft transition-colors">Standing Flower</button>
-            <button type="button" data-filter="Papan Bunga" class="filter-btn px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-forest border border-sage/25 hover:bg-sage-soft transition-colors">Papan Bunga</button>
-            <button type="button" data-filter="Bunga Meja" class="filter-btn px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-forest border border-sage/25 hover:bg-sage-soft transition-colors">Bunga Meja</button>
-            <button type="button" data-filter="Custom Arrangement" class="filter-btn px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-forest border border-sage/25 hover:bg-sage-soft transition-colors">Custom</button>
+          <div id="catalog-filters" class="flex flex-nowrap overflow-x-auto no-scrollbar pb-1 sm:pb-0 sm:flex-wrap gap-2">
+            <button type="button" data-filter="all" class="filter-btn shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-forest text-ivory transition-colors">Semua</button>
+            <button type="button" data-filter="Hand Bouquet" class="filter-btn shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-forest border border-sage/25 hover:bg-sage-soft transition-colors">Hand Bouquet</button>
+            <button type="button" data-filter="Flower Box" class="filter-btn shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-forest border border-sage/25 hover:bg-sage-soft transition-colors">Flower Box</button>
+            <button type="button" data-filter="Standing Flower" class="filter-btn shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-forest border border-sage/25 hover:bg-sage-soft transition-colors">Standing Flower</button>
+            <button type="button" data-filter="Papan Bunga" class="filter-btn shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-forest border border-sage/25 hover:bg-sage-soft transition-colors">Papan Bunga</button>
+            <button type="button" data-filter="Bunga Meja" class="filter-btn shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-forest border border-sage/25 hover:bg-sage-soft transition-colors">Bunga Meja</button>
+            <button type="button" data-filter="Custom Arrangement" class="filter-btn shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white text-forest border border-sage/25 hover:bg-sage-soft transition-colors">Custom</button>
           </div>
         </div>
 
@@ -296,16 +298,16 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
           <h2 class="mt-2 font-serif text-3xl sm:text-4xl font-semibold text-forest">Kami Siap Membantu Momen Spesialmu</h2>
         </div>
 
-        <div class="grid lg:grid-cols-12 gap-8 items-start">
-          <div class="lg:col-span-6 space-y-6 reveal">
-            <div class="bg-white rounded-3xl p-7 sm:p-8 border border-sage/20 shadow-card space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+          <div class="lg:col-span-6 min-w-0 space-y-6 reveal">
+            <div class="bg-white rounded-3xl p-5 sm:p-8 border border-sage/20 shadow-card space-y-5">
               <h3 class="font-serif text-2xl font-semibold text-forest">Informasi Toko</h3>
               <div class="space-y-4 text-sm">
-                <div class="flex items-start gap-3.5">
+                <div class="flex items-start gap-3.5 min-w-0">
                   <span class="w-10 h-10 rounded-2xl bg-sage-light text-sage-dark flex items-center justify-center shrink-0"><i data-lucide="phone" class="w-4 h-4"></i></span>
-                  <div><p class="text-xs text-muted">WhatsApp</p><p class="font-semibold text-forest"><?= e($shop['whatsapp_display']) ?></p></div>
+                  <div class="min-w-0"><p class="text-xs text-muted">WhatsApp</p><p class="font-semibold text-forest break-words"><?= e($shop['whatsapp_display']) ?></p></div>
                 </div>
-                <div class="flex items-start gap-3.5">
+                <div class="flex items-start gap-3.5 min-w-0">
                   <span class="w-10 h-10 rounded-2xl bg-blush-light text-coral-dark flex items-center justify-center shrink-0">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true">
                       <rect width="20" height="20" x="2" y="2" rx="5" ry="5"></rect>
@@ -313,32 +315,32 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
                       <line x1="17.5" x2="17.51" y1="6.5" y2="6.5"></line>
                     </svg>
                   </span>
-                  <div><p class="text-xs text-muted">Instagram</p><a href="<?= e($shop['instagram_url']) ?>" target="_blank" rel="noopener noreferrer" class="font-semibold text-forest hover:text-coral-dark"><?= e($shop['instagram']) ?></a></div>
+                  <div class="min-w-0"><p class="text-xs text-muted">Instagram</p><a href="<?= e($shop['instagram_url']) ?>" target="_blank" rel="noopener noreferrer" class="font-semibold text-forest hover:text-coral-dark break-all"><?= e($shop['instagram']) ?></a></div>
                 </div>
-                <div class="flex items-start gap-3.5">
+                <div class="flex items-start gap-3.5 min-w-0">
                   <span class="w-10 h-10 rounded-2xl bg-butter-light text-forest flex items-center justify-center shrink-0"><i data-lucide="mail" class="w-4 h-4"></i></span>
-                  <div><p class="text-xs text-muted">Email</p><a href="mailto:<?= e($shop['email']) ?>" class="font-semibold text-forest hover:text-sage-dark"><?= e($shop['email']) ?></a></div>
+                  <div class="min-w-0"><p class="text-xs text-muted">Email</p><a href="mailto:<?= e($shop['email']) ?>" class="font-semibold text-forest hover:text-sage-dark break-all"><?= e($shop['email']) ?></a></div>
                 </div>
-                <div class="flex items-start gap-3.5">
+                <div class="flex items-start gap-3.5 min-w-0">
                   <span class="w-10 h-10 rounded-2xl bg-sage-light text-sage-dark flex items-center justify-center shrink-0"><i data-lucide="map-pin" class="w-4 h-4"></i></span>
-                  <div><p class="text-xs text-muted">Alamat Toko</p><p class="font-semibold text-forest"><?= e($shop['address']) ?></p></div>
+                  <div class="min-w-0"><p class="text-xs text-muted">Alamat Toko</p><p class="font-semibold text-forest break-words"><?= e($shop['address']) ?></p></div>
                 </div>
-                <div class="flex items-start gap-3.5">
+                <div class="flex items-start gap-3.5 min-w-0">
                   <span class="w-10 h-10 rounded-2xl bg-blush-light text-coral-dark flex items-center justify-center shrink-0"><i data-lucide="clock" class="w-4 h-4"></i></span>
-                  <div><p class="text-xs text-muted">Jam Operasional</p><p class="font-semibold text-forest"><?= e($shop['operating_hours']) ?></p></div>
+                  <div class="min-w-0"><p class="text-xs text-muted">Jam Operasional</p><p class="font-semibold text-forest break-words"><?= e($shop['operating_hours']) ?></p></div>
                 </div>
               </div>
             </div>
 
             <?php if (!empty($shop['maps_embed_url'])): ?>
-            <div class="rounded-3xl overflow-hidden border border-sage/20 shadow-card bg-white h-60">
+            <div class="rounded-3xl overflow-hidden border border-sage/20 shadow-card bg-white h-56 sm:h-60">
               <iframe title="Peta Lokasi <?= e($shop['brand_name']) ?>" src="<?= e($shop['maps_embed_url']) ?>" loading="lazy" referrerpolicy="no-referrer-when-downgrade" class="w-full h-full border-0"></iframe>
             </div>
             <?php endif; ?>
           </div>
 
-          <div class="lg:col-span-6 reveal">
-            <div class="bg-white rounded-3xl p-7 sm:p-9 border border-sage/20 shadow-card">
+          <div class="lg:col-span-6 min-w-0 reveal">
+            <div class="bg-white rounded-3xl p-5 sm:p-9 border border-sage/20 shadow-card">
               <h3 class="font-serif text-2xl font-semibold text-forest">Kirim Pesan Cepat</h3>
               <p class="mt-1.5 text-sm text-muted">Isi form berikut untuk menyiapkan detail pertanyaan atau pesanan Anda ke WhatsApp.</p>
 
@@ -494,9 +496,9 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
       </div>
 
       <!-- Body Modal (Scrollable) -->
-      <div class="p-5 sm:p-6 overflow-y-auto grid lg:grid-cols-12 gap-6">
+      <div class="p-4 sm:p-6 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
         <!-- Kiri: Info Produk, Qty & Catatan -->
-        <div class="lg:col-span-5 space-y-4">
+        <div class="lg:col-span-5 min-w-0 space-y-4">
           <div class="rounded-2xl overflow-hidden bg-sage-soft aspect-[4/3] border border-sage/15">
             <img id="modal-image" src="" alt="" class="w-full h-full object-cover" />
           </div>
@@ -527,9 +529,9 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
         </div>
 
         <!-- Kanan: Lokasi Tujuan & Rincian Biaya Jarak PP -->
-        <div class="lg:col-span-7 space-y-4">
+        <div class="lg:col-span-7 min-w-0 space-y-4">
           <!-- Metode Pengiriman -->
-          <div class="grid grid-cols-2 gap-2.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <button type="button" id="mode-delivery-btn" class="px-3.5 py-2.5 rounded-2xl border-2 border-sage bg-sage-light text-forest text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors">
               <i data-lucide="truck" class="w-4 h-4 text-sage-dark"></i>
               <span>Kirim Kurir (Jarak PP)</span>
@@ -563,13 +565,13 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
             </div>
 
             <!-- Peta Mini Interaktif -->
-            <div id="order-map" class="w-full h-44 rounded-2xl border border-sage/25 z-10"></div>
-            <p class="text-[11px] text-muted flex items-center justify-between gap-2">
+            <div id="order-map" class="w-full h-36 sm:h-44 rounded-2xl border border-sage/25 z-10"></div>
+            <p class="text-[11px] text-muted flex flex-wrap items-center justify-between gap-1.5">
               <span>Klik peta atau geser pin merah untuk titik tujuan.</span>
               <span id="modal-distance-badge" class="font-semibold text-sage-dark">Jarak PP: 10 km</span>
             </p>
 
-            <div class="grid sm:grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label for="modal-address-detail" class="block text-[11px] font-semibold text-forest mb-1">Detail Alamat Penerima</label>
                 <input id="modal-address-detail" type="text" placeholder="Nama jalan, nomor rumah, patokan..." class="w-full px-3.5 py-2 rounded-xl border border-sage/30 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-sage" />
