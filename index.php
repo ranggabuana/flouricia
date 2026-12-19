@@ -657,33 +657,33 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
     </div>
   </div>
 
-  <!-- MODAL PREVIEW GAMBAR PRODUK (LIGHTBOX) -->
-  <div id="image-preview-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-forest/95 backdrop-blur-sm p-3 sm:p-6">
-    <div class="relative w-full max-w-4xl h-full max-h-[92vh] flex flex-col items-center justify-between gap-3">
-      <!-- Header Lightbox -->
-      <div class="w-full flex items-center justify-between gap-3 text-white px-1 shrink-0">
+  <!-- MODAL PREVIEW GAMBAR PRODUK (CARD MODAL) -->
+  <div id="image-preview-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-forest/65 backdrop-blur-sm p-3 sm:p-6">
+    <div class="bg-ivory rounded-3xl w-full max-w-2xl max-h-[90vh] shadow-2xl border border-sage/20 overflow-hidden flex flex-col">
+      <!-- Header Card Modal -->
+      <div class="px-5 py-3.5 bg-white border-b border-sage/15 flex items-center justify-between gap-3 shrink-0">
         <div class="min-w-0">
-          <h4 id="preview-modal-title" class="font-serif text-base sm:text-xl font-semibold truncate"></h4>
-          <p id="preview-modal-counter" class="text-xs text-white/75"></p>
+          <h4 id="preview-modal-title" class="font-serif text-base sm:text-xl font-semibold text-forest truncate"></h4>
+          <p id="preview-modal-counter" class="text-xs text-muted"></p>
         </div>
-        <button id="close-image-preview" type="button" aria-label="Tutup preview" class="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors shrink-0">
+        <button id="close-image-preview" type="button" aria-label="Tutup preview" class="w-9 h-9 rounded-full bg-sage-soft hover:bg-sage-light text-forest flex items-center justify-center transition-colors shrink-0">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
 
       <!-- Area Gambar Utama -->
-      <div id="preview-modal-stage" class="relative flex-1 w-full min-h-0 flex items-center justify-center">
-        <img id="preview-modal-img" src="" alt="Preview Foto Produk" class="max-h-full max-w-full object-contain rounded-2xl shadow-2xl select-none" />
-        <button type="button" id="preview-modal-prev" aria-label="Foto sebelumnya" class="hidden absolute left-1 sm:left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 hover:bg-white text-forest shadow-lg items-center justify-center transition-all">
+      <div id="preview-modal-stage" class="relative p-3 sm:p-5 bg-sage-soft/40 flex items-center justify-center min-h-[260px] sm:min-h-[360px] overflow-hidden">
+        <img id="preview-modal-img" src="" alt="Preview Foto Produk" class="max-h-[58vh] w-auto max-w-full object-contain rounded-2xl shadow-sm select-none" />
+        <button type="button" id="preview-modal-prev" aria-label="Foto sebelumnya" class="hidden absolute left-4 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/95 hover:bg-white text-forest shadow-md items-center justify-center transition-all">
           <i data-lucide="chevron-left" class="w-5 h-5"></i>
         </button>
-        <button type="button" id="preview-modal-next" aria-label="Foto berikutnya" class="hidden absolute right-1 sm:right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 hover:bg-white text-forest shadow-lg items-center justify-center transition-all">
+        <button type="button" id="preview-modal-next" aria-label="Foto berikutnya" class="hidden absolute right-4 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/95 hover:bg-white text-forest shadow-md items-center justify-center transition-all">
           <i data-lucide="chevron-right" class="w-5 h-5"></i>
         </button>
       </div>
 
       <!-- Thumbnail Strip -->
-      <div id="preview-modal-thumbs" class="hidden flex items-center gap-2 overflow-x-auto max-w-full py-1 px-2 shrink-0"></div>
+      <div id="preview-modal-thumbs" class="hidden items-center justify-center gap-2 overflow-x-auto px-4 py-3 bg-white border-t border-sage/15 shrink-0"></div>
     </div>
   </div>
 
@@ -1355,7 +1355,7 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
       if (hasMulti) {
         previewModalThumbs.innerHTML = previewImages
           .map((src, idx) => `
-            <button type="button" data-preview-thumb="${idx}" class="w-14 h-14 rounded-xl overflow-hidden border border-white/25 shrink-0 transition-all opacity-55 hover:opacity-90">
+            <button type="button" data-preview-thumb="${idx}" class="w-14 h-14 rounded-xl overflow-hidden border border-sage/20 shrink-0 transition-all opacity-60 hover:opacity-95">
               <img src="${src}" alt="Thumb ${idx + 1}" class="w-full h-full object-cover" />
             </button>
           `)
@@ -1381,7 +1381,7 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
 
     document.getElementById('close-image-preview').addEventListener('click', closeImagePreview);
     imagePreviewModal.addEventListener('click', (e) => {
-      if (e.target === imagePreviewModal || e.target === document.getElementById('preview-modal-stage')) {
+      if (e.target === imagePreviewModal) {
         closeImagePreview();
       }
     });
