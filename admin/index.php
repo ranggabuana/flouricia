@@ -213,7 +213,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $rawDiscount = preg_replace('/\D+/', '', (string) ($_POST['discount_percent'] ?? ''));
         $discountPercent = max(0, min(99, $rawDiscount !== '' ? (int) $rawDiscount : 0));
         $badge = trim((string) ($_POST['badge'] ?? ''));
-        $image = trim((string) ($_POST['image'] ?? ''));
+        $existingImages = is_array($_POST['existing_images'] ?? null) ? $_POST['existing_images'] : [];
+        $rawImageUrls = trim((string) ($_POST['image_urls'] ?? ''));
+        $extraUrls = $rawImageUrls !== '' ? preg_split('/[\r\n,]+/', $rawImageUrls) : [];
         $description = trim((string) ($_POST['description'] ?? ''));
         $featured = !empty($_POST['featured']);
         $needsCar = !empty($_POST['needs_car']);
@@ -222,18 +224,23 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         if ($name === '' || $price <= 0) {
             $_SESSION['flash_error'] = 'Nama produk dan harga (lebih dari 0) wajib diisi.';
         } else {
-            $uploadResult = handle_product_image_upload($_FILES['image_file'] ?? []);
+            $uploadResult = handle_product_images_upload($_FILES['image_files'] ?? []);
             if (empty($uploadResult['ok'])) {
                 $_SESSION['flash_error'] = (string) ($uploadResult['error'] ?? 'Gagal mengunggah gambar.');
                 header('Location: index.php?tab=' . urlencode($redirectTab));
                 exit;
             }
 
-            if (!empty($uploadResult['path'])) {
-                $image = (string) $uploadResult['path'];
-            } elseif ($image === '') {
-                $image = 'https://images.unsplash.com/photo-1654672058458-b4acb0d7eb2c?auto=format&fit=crop&w=800&q=80';
+            $images = normalize_product_images(array_merge(
+                $existingImages,
+                $uploadResult['paths'] ?? [],
+                is_array($extraUrls) ? $extraUrls : []
+            ));
+
+            if (empty($images)) {
+                $images = ['https://images.unsplash.com/photo-1654672058458-b4acb0d7eb2c?auto=format&fit=crop&w=800&q=80'];
             }
+            $image = $images[0];
 
             if ($productId === '') {
                 $slug = strtolower(trim((string) preg_replace('/[^a-zA-Z0-9]+/', '-', $name), '-'));
@@ -246,6 +253,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     'discount_percent' => $discountPercent,
                     'badge' => $badge,
                     'image' => $image,
+                    'images' => $images,
                     'description' => $description,
                     'featured' => $featured,
                     'needs_car' => $needsCar,
@@ -261,6 +269,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                         $p['discount_percent'] = $discountPercent;
                         $p['badge'] = $badge;
                         $p['image'] = $image;
+                        $p['images'] = $images;
                         $p['description'] = $description;
                         $p['featured'] = $featured;
                         $p['needs_car'] = $needsCar;
@@ -1836,20 +1845,22 @@ $categoriesJson = json_encode($categoryRows, JSON_UNESCAPED_UNICODE | JSON_UNESC
         </div>
 
         <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
-          <label class="block text-xs font-semibold text-slate-700">Foto Produk (Unggah dari Laptop/HP atau Masukkan URL)</label>
-          <div class="flex flex-col sm:flex-row items-start sm:items-center gap-3.5">
-            <img id="pm-preview" src="https://images.unsplash.com/photo-1654672058458-b4acb0d7eb2c?auto=format&fit=crop&w=200&q=60" alt="Preview" class="w-16 h-16 rounded-xl object-cover bg-white border border-slate-200 shrink-0" />
-            <div class="flex-1 w-full space-y-2">
-              <input
-                id="pm-image-file"
-                type="file"
-                name="image_file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
-                class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer"
-              />
-              <input id="pm-image" type="text" name="image" placeholder="Atau tempel URL foto / path (opsional)..." class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" />
-              <p class="text-[11px] text-slate-400">Format: JPG, PNG, WEBP, GIF (Maks. 5 MB). Jika unggah file, foto lokal akan otomatis dipakai.</p>
-            </div>
+          <div class="flex items-center justify-between gap-2">
+            <label class="block text-xs font-semibold text-slate-700">Foto Produk (Bisa Lebih Dari Satu)</label>
+            <span class="text-[11px] text-slate-400">Foto pertama menjadi sampul utama</span>
+          </div>
+          <div id="pm-gallery-preview" class="flex flex-wrap gap-2.5"></div>
+          <div class="space-y-2">
+            <input
+              id="pm-image-files"
+              type="file"
+              name="image_files[]"
+              multiple
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer"
+            />
+            <input id="pm-image-urls" type="text" name="image_urls" placeholder="Atau tambah URL foto (pisahkan dengan koma jika lebih dari satu)..." class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500" />
+            <p class="text-[11px] text-slate-400">Format: JPG, PNG, WEBP, GIF (Maks. 5 MB/foto). Bisa pilih banyak file sekaligus saat mengunggah.</p>
           </div>
         </div>
 
@@ -2154,10 +2165,11 @@ $categoriesJson = json_encode($categoryRows, JSON_UNESCAPED_UNICODE | JSON_UNESC
     // MODAL TAMBAH / EDIT PRODUK
     // =========================================================================
     const productModal = document.getElementById('product-modal');
-    const pmImageInput = document.getElementById('pm-image');
-    const pmImageFile = document.getElementById('pm-image-file');
-    const pmPreview = document.getElementById('pm-preview');
+    const pmImageUrlsInput = document.getElementById('pm-image-urls');
+    const pmImageFilesInput = document.getElementById('pm-image-files');
+    const pmGalleryPreview = document.getElementById('pm-gallery-preview');
     const defaultImg = 'https://images.unsplash.com/photo-1654672058458-b4acb0d7eb2c?auto=format&fit=crop&w=400&q=60';
+    let pmExistingImages = [];
 
     function resolveAdminImg(src) {
       if (!src) return defaultImg;
@@ -2165,23 +2177,50 @@ $categoriesJson = json_encode($categoryRows, JSON_UNESCAPED_UNICODE | JSON_UNESC
       return '../' + src.replace(/^\/+/, '');
     }
 
-    if (pmImageInput) {
-      pmImageInput.addEventListener('input', () => {
-        if (!pmImageFile || !pmImageFile.files.length) {
-          pmPreview.src = resolveAdminImg(pmImageInput.value.trim());
-        }
+    function renderAdminGalleryPreview() {
+      if (!pmGalleryPreview) return;
+      const items = [];
+
+      pmExistingImages.forEach((src, idx) => {
+        items.push(`
+          <div class="relative w-16 h-16 rounded-xl overflow-hidden bg-white border border-slate-200 shrink-0 group">
+            <img src="${resolveAdminImg(src)}" alt="Foto ${idx + 1}" class="w-full h-full object-cover" />
+            <input type="hidden" name="existing_images[]" value="${escapeHtml(src)}" />
+            ${idx === 0 ? '<span class="absolute bottom-0 inset-x-0 bg-emerald-600/90 text-white text-[9px] font-bold text-center py-0.5">Utama</span>' : ''}
+            <button type="button" onclick="removeExistingProductImage(${idx})" title="Hapus foto" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center shadow hover:bg-rose-700">&times;</button>
+          </div>
+        `);
       });
+
+      const selectedFiles = pmImageFilesInput && pmImageFilesInput.files ? Array.from(pmImageFilesInput.files) : [];
+      selectedFiles.forEach((file, idx) => {
+        const blobUrl = URL.createObjectURL(file);
+        items.push(`
+          <div class="relative w-16 h-16 rounded-xl overflow-hidden bg-white border border-emerald-300 shrink-0">
+            <img src="${blobUrl}" alt="File baru ${idx + 1}" class="w-full h-full object-cover" />
+            <span class="absolute bottom-0 inset-x-0 bg-sky-600/90 text-white text-[9px] font-bold text-center py-0.5">Baru</span>
+          </div>
+        `);
+      });
+
+      if (items.length === 0) {
+        items.push(`
+          <div class="w-16 h-16 rounded-xl overflow-hidden bg-white border border-dashed border-slate-300 flex items-center justify-center shrink-0">
+            <img src="${defaultImg}" alt="Default" class="w-full h-full object-cover opacity-50" />
+          </div>
+        `);
+      }
+
+      pmGalleryPreview.innerHTML = items.join('');
     }
 
-    if (pmImageFile) {
-      pmImageFile.addEventListener('change', () => {
-        const file = pmImageFile.files && pmImageFile.files[0];
-        if (file) {
-          pmPreview.src = URL.createObjectURL(file);
-        } else {
-          pmPreview.src = resolveAdminImg(pmImageInput ? pmImageInput.value.trim() : '');
-        }
-      });
+    function removeExistingProductImage(idx) {
+      pmExistingImages.splice(idx, 1);
+      renderAdminGalleryPreview();
+    }
+
+    if (pmImageFilesInput) {
+      pmImageFilesInput.addEventListener('change', renderAdminGalleryPreview);
     }
 
     const pmPriceInput = document.getElementById('pm-price');
@@ -2236,9 +2275,12 @@ $categoriesJson = json_encode($categoryRows, JSON_UNESCAPED_UNICODE | JSON_UNESC
       pmDiscountInput.value = product && product.discount_percent > 0 ? String(product.discount_percent) : '';
       updateDiscountPreview();
       document.getElementById('pm-badge').value = product ? (product.badge || '') : '';
-      document.getElementById('pm-image').value = product ? (product.image || '') : '';
-      if (pmImageFile) pmImageFile.value = '';
-      pmPreview.src = resolveAdminImg(product ? product.image : '');
+      pmExistingImages = product
+        ? (Array.isArray(product.images) && product.images.length ? [...product.images] : (product.image ? [product.image] : []))
+        : [];
+      if (pmImageFilesInput) pmImageFilesInput.value = '';
+      if (pmImageUrlsInput) pmImageUrlsInput.value = '';
+      renderAdminGalleryPreview();
       document.getElementById('pm-description').value = product ? (product.description || '') : '';
       document.getElementById('pm-active').checked = product ? Boolean(product.active) : true;
       document.getElementById('pm-featured').checked = product ? Boolean(product.featured) : false;
@@ -2800,6 +2842,7 @@ $categoriesJson = json_encode($categoryRows, JSON_UNESCAPED_UNICODE | JSON_UNESC
                   <div>
                     <p class="font-semibold text-slate-800">${escapeHtml(p.name)}</p>
                     <div class="flex flex-wrap gap-1.5 mt-0.5">
+                      ${(Array.isArray(p.images) && p.images.length > 1) ? `<span class="text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold">${p.images.length} foto</span>` : ''}
                       ${p.badge ? `<span class="text-[10px] px-2 py-0.5 rounded bg-amber-50 text-amber-700 font-semibold">${escapeHtml(p.badge)}</span>` : ''}
                       ${p.featured ? `<span class="text-[10px] px-2 py-0.5 rounded bg-purple-50 text-purple-700 font-semibold">Unggulan</span>` : ''}
                       ${p.needs_car ? `<span class="text-[10px] px-2 py-0.5 rounded bg-sky-50 text-sky-700 font-semibold">Armada Mobil</span>` : ''}

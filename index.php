@@ -30,6 +30,10 @@ $productsJson = json_encode(array_map(static function (array $p): array {
     $originalPrice = (int) $p['price'];
     $discountPercent = max(0, min(99, (int) ($p['discount_percent'] ?? 0)));
     $effectivePrice = get_effective_product_price($p);
+    $images = normalize_product_images($p['images'] ?? [], (string) ($p['image'] ?? ''));
+    if (empty($images)) {
+        $images = ['https://images.unsplash.com/photo-1654672058458-b4acb0d7eb2c?auto=format&fit=crop&w=800&q=80'];
+    }
     return [
         'id' => (string) $p['id'],
         'name' => (string) $p['name'],
@@ -41,7 +45,8 @@ $productsJson = json_encode(array_map(static function (array $p): array {
         'discountPercent' => $discountPercent,
         'badge' => $badge,
         'badgeStyle' => $badgeStyle,
-        'image' => (string) $p['image'],
+        'image' => $images[0],
+        'images' => $images,
         'description' => (string) ($p['description'] ?? ''),
         'featured' => !empty($p['featured']),
         'needsCar' => !empty($p['needs_car']),
@@ -521,8 +526,18 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
       <div class="p-4 sm:p-6 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
         <!-- Kiri: Info Produk, Qty & Catatan -->
         <div class="lg:col-span-5 min-w-0 space-y-4">
-          <div class="rounded-2xl overflow-hidden bg-sage-soft aspect-[4/3] border border-sage/15">
-            <img id="modal-image" src="" alt="" class="w-full h-full object-cover" />
+          <div class="space-y-2">
+            <div id="modal-slider-wrap" class="relative rounded-2xl overflow-hidden bg-sage-soft aspect-[4/3] border border-sage/15 group">
+              <div id="modal-slider-track" class="flex h-full transition-transform duration-300 ease-out"></div>
+              <button type="button" id="modal-slider-prev" aria-label="Foto sebelumnya" class="hidden absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 hover:bg-white text-forest shadow-md items-center justify-center transition-all">
+                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+              </button>
+              <button type="button" id="modal-slider-next" aria-label="Foto berikutnya" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 hover:bg-white text-forest shadow-md items-center justify-center transition-all">
+                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+              </button>
+              <span id="modal-slider-counter" class="hidden absolute bottom-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-forest/75 text-white text-[11px] font-semibold">1 / 1</span>
+            </div>
+            <div id="modal-slider-thumbs" class="hidden flex items-center gap-2 overflow-x-auto pb-1"></div>
           </div>
 
           <div class="flex items-center justify-between gap-3">
@@ -676,13 +691,27 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
       });
 
       catalogGrid.innerHTML = filtered.map((product) => {
-        const waHref = createWhatsAppUrl(`Halo ${BUSINESS_CONFIG.brandName}, saya ingin memesan ${product.name} (${product.priceFormatted}).`);
+        const imgs = Array.isArray(product.images) && product.images.length ? product.images : [product.image];
+        const hasMulti = imgs.length > 1;
         return `
           <article class="group bg-white rounded-3xl overflow-hidden border border-sage/15 shadow-card hover:shadow-float transition-all duration-300 flex flex-col">
-            <div class="relative aspect-[4/3] overflow-hidden bg-sage-soft">
-              <img src="${product.image}" alt="${product.name}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+            <div class="relative aspect-[4/3] overflow-hidden bg-sage-soft card-slider" data-slide="0" data-total="${imgs.length}">
+              <div class="card-slider-track flex h-full transition-transform duration-300 ease-out">
+                ${imgs.map((imgSrc, idx) => `<img src="${imgSrc}" alt="${product.name} (${idx + 1})" loading="lazy" class="w-full h-full object-cover shrink-0" />`).join('')}
+              </div>
               ${product.badge ? `<span class="absolute top-3.5 left-3.5 px-3 py-1 rounded-full text-[11px] font-bold shadow-sm ${product.badgeStyle}">${product.badge}</span>` : ''}
               ${product.discountPercent > 0 ? `<span class="absolute top-3.5 right-3.5 px-2.5 py-1 rounded-full text-[11px] font-bold shadow-sm bg-coral text-white">-${product.discountPercent}%</span>` : ''}
+              ${hasMulti ? `
+                <button type="button" data-dir="-1" aria-label="Foto sebelumnya" class="card-slide-btn absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 hover:bg-white text-forest shadow flex items-center justify-center opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                  <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                </button>
+                <button type="button" data-dir="1" aria-label="Foto berikutnya" class="card-slide-btn absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 hover:bg-white text-forest shadow flex items-center justify-center opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                  <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                </button>
+                <div class="absolute bottom-2.5 inset-x-0 flex items-center justify-center gap-1.5 pointer-events-auto">
+                  ${imgs.map((_, idx) => `<button type="button" data-dot="${idx}" aria-label="Foto ${idx + 1}" class="card-slide-dot h-1.5 rounded-full transition-all ${idx === 0 ? 'w-4 bg-white' : 'w-1.5 bg-white/60'}"></button>`).join('')}
+                </div>
+              ` : ''}
             </div>
             <div class="p-6 flex flex-col flex-1">
               <span class="text-xs font-medium text-sage-dark">${product.category}</span>
@@ -1075,7 +1104,125 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
       });
     });
 
+    let modalSlideIndex = 0;
+    let modalSlideImages = [];
+
+    function goToCardSlide(sliderEl, nextIdx) {
+      const total = parseInt(sliderEl.dataset.total || '1', 10);
+      if (total <= 1) return;
+      const idx = ((nextIdx % total) + total) % total;
+      sliderEl.dataset.slide = String(idx);
+      const track = sliderEl.querySelector('.card-slider-track');
+      if (track) track.style.transform = `translateX(-${idx * 100}%)`;
+      sliderEl.querySelectorAll('.card-slide-dot').forEach((dot, dIdx) => {
+        dot.classList.toggle('w-4', dIdx === idx);
+        dot.classList.toggle('bg-white', dIdx === idx);
+        dot.classList.toggle('w-1.5', dIdx !== idx);
+        dot.classList.toggle('bg-white/60', dIdx !== idx);
+      });
+    }
+
+    function setModalSlide(nextIdx) {
+      const total = modalSlideImages.length;
+      if (total === 0) return;
+      modalSlideIndex = ((nextIdx % total) + total) % total;
+      const track = document.getElementById('modal-slider-track');
+      const counter = document.getElementById('modal-slider-counter');
+      if (track) track.style.transform = `translateX(-${modalSlideIndex * 100}%)`;
+      if (counter && total > 1) counter.textContent = `${modalSlideIndex + 1} / ${total}`;
+      document.querySelectorAll('#modal-slider-thumbs button').forEach((btn, idx) => {
+        btn.classList.toggle('ring-2', idx === modalSlideIndex);
+        btn.classList.toggle('ring-coral', idx === modalSlideIndex);
+        btn.classList.toggle('opacity-100', idx === modalSlideIndex);
+        btn.classList.toggle('opacity-60', idx !== modalSlideIndex);
+      });
+    }
+
+    function initModalSlider(images, productName) {
+      modalSlideImages = images && images.length ? images : ['https://images.unsplash.com/photo-1654672058458-b4acb0d7eb2c?auto=format&fit=crop&w=800&q=80'];
+      const track = document.getElementById('modal-slider-track');
+      const prevBtn = document.getElementById('modal-slider-prev');
+      const nextBtn = document.getElementById('modal-slider-next');
+      const counter = document.getElementById('modal-slider-counter');
+      const thumbs = document.getElementById('modal-slider-thumbs');
+      const hasMulti = modalSlideImages.length > 1;
+
+      track.innerHTML = modalSlideImages
+        .map((src, idx) => `<img src="${src}" alt="${productName} (${idx + 1})" class="w-full h-full object-cover shrink-0" />`)
+        .join('');
+
+      prevBtn.classList.toggle('hidden', !hasMulti);
+      prevBtn.classList.toggle('flex', hasMulti);
+      nextBtn.classList.toggle('hidden', !hasMulti);
+      nextBtn.classList.toggle('flex', hasMulti);
+      counter.classList.toggle('hidden', !hasMulti);
+      thumbs.classList.toggle('hidden', !hasMulti);
+
+      if (hasMulti) {
+        thumbs.innerHTML = modalSlideImages
+          .map((src, idx) => `
+            <button type="button" data-modal-thumb="${idx}" class="w-14 h-14 rounded-xl overflow-hidden border border-sage/20 shrink-0 transition-all ${idx === 0 ? 'ring-2 ring-coral opacity-100' : 'opacity-60 hover:opacity-90'}">
+              <img src="${src}" alt="Thumbnail ${idx + 1}" class="w-full h-full object-cover" />
+            </button>
+          `)
+          .join('');
+      } else {
+        thumbs.innerHTML = '';
+      }
+      setModalSlide(0);
+    }
+
+    document.getElementById('modal-slider-prev').addEventListener('click', () => setModalSlide(modalSlideIndex - 1));
+    document.getElementById('modal-slider-next').addEventListener('click', () => setModalSlide(modalSlideIndex + 1));
+    document.getElementById('modal-slider-thumbs').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-modal-thumb]');
+      if (!btn) return;
+      setModalSlide(parseInt(btn.dataset.modalThumb || '0', 10));
+    });
+
+    // Touch swipe untuk slider modal
+    let modalTouchStartX = 0;
+    const modalSliderWrap = document.getElementById('modal-slider-wrap');
+    modalSliderWrap.addEventListener('touchstart', (e) => { modalTouchStartX = e.changedTouches[0].screenX; }, { passive: true });
+    modalSliderWrap.addEventListener('touchend', (e) => {
+      const diff = e.changedTouches[0].screenX - modalTouchStartX;
+      if (Math.abs(diff) > 35) setModalSlide(modalSlideIndex + (diff < 0 ? 1 : -1));
+    }, { passive: true });
+
+    // Touch swipe untuk slider kartu katalog
+    let cardTouchStartX = 0;
+    catalogGrid.addEventListener('touchstart', (e) => {
+      if (e.target.closest('.card-slider')) cardTouchStartX = e.changedTouches[0].screenX;
+    }, { passive: true });
+    catalogGrid.addEventListener('touchend', (e) => {
+      const slider = e.target.closest('.card-slider');
+      if (!slider) return;
+      const diff = e.changedTouches[0].screenX - cardTouchStartX;
+      if (Math.abs(diff) > 35) {
+        const cur = parseInt(slider.dataset.slide || '0', 10);
+        goToCardSlide(slider, cur + (diff < 0 ? 1 : -1));
+      }
+    }, { passive: true });
+
     catalogGrid.addEventListener('click', (e) => {
+      const slideBtn = e.target.closest('.card-slide-btn');
+      if (slideBtn) {
+        e.stopPropagation();
+        const slider = slideBtn.closest('.card-slider');
+        if (slider) {
+          const cur = parseInt(slider.dataset.slide || '0', 10);
+          goToCardSlide(slider, cur + parseInt(slideBtn.dataset.dir || '1', 10));
+        }
+        return;
+      }
+      const dotBtn = e.target.closest('.card-slide-dot');
+      if (dotBtn) {
+        e.stopPropagation();
+        const slider = dotBtn.closest('.card-slider');
+        if (slider) goToCardSlide(slider, parseInt(dotBtn.dataset.dot || '0', 10));
+        return;
+      }
+
       const btn = e.target.closest('.open-detail-btn');
       if (!btn) return;
       const p = PRODUCTS.find((x) => x.id === btn.dataset.productId);
@@ -1083,7 +1230,7 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
 
       activeOrderProduct = p;
       modalQtyInput.value = '1';
-      document.getElementById('modal-image').src = p.image;
+      initModalSlider(Array.isArray(p.images) && p.images.length ? p.images : [p.image], p.name);
       document.getElementById('modal-category').textContent = p.category;
       document.getElementById('modal-title').textContent = p.name;
       document.getElementById('modal-price').textContent = p.priceFormatted;

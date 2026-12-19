@@ -340,19 +340,30 @@ function load_store_data(): array
             'wa_greeting' => (string) ($orderRow['wa_greeting'] ?? ''),
             'wa_order_template' => (string) ($orderRow['wa_order_template'] ?? $defaults['order_settings']['wa_order_template']),
         ],
-        'products' => array_map(static fn(array $p): array => [
-            'id' => (string) $p['id'],
-            'name' => (string) $p['name'],
-            'category' => (string) $p['category'],
-            'price' => (int) $p['price'],
-            'discount_percent' => max(0, min(99, (int) ($p['discount_percent'] ?? 0))),
-            'badge' => (string) ($p['badge'] ?? ''),
-            'image' => (string) ($p['image'] ?? ''),
-            'description' => (string) ($p['description'] ?? ''),
-            'featured' => (bool) ($p['featured'] ?? false),
-            'needs_car' => (bool) ($p['needs_car'] ?? false),
-            'active' => (bool) ($p['active'] ?? true),
-        ], $productRows),
+        'products' => array_map(static function (array $p): array {
+            $decodedImages = [];
+            if (!empty($p['images'])) {
+                $parsed = json_decode((string) $p['images'], true);
+                if (is_array($parsed)) {
+                    $decodedImages = $parsed;
+                }
+            }
+            $images = normalize_product_images($decodedImages, (string) ($p['image'] ?? ''));
+            return [
+                'id' => (string) $p['id'],
+                'name' => (string) $p['name'],
+                'category' => (string) $p['category'],
+                'price' => (int) $p['price'],
+                'discount_percent' => max(0, min(99, (int) ($p['discount_percent'] ?? 0))),
+                'badge' => (string) ($p['badge'] ?? ''),
+                'image' => $images[0] ?? '',
+                'images' => $images,
+                'description' => (string) ($p['description'] ?? ''),
+                'featured' => (bool) ($p['featured'] ?? false),
+                'needs_car' => (bool) ($p['needs_car'] ?? false),
+                'active' => (bool) ($p['active'] ?? true),
+            ];
+        }, $productRows),
         'categories' => array_values(array_map('strval', $catRows)),
         'admin' => [
             'username' => (string) ($adminRow['username'] ?? $defaults['admin']['username']),
@@ -518,10 +529,11 @@ function save_store_data(array $data): bool
         // 5. products (sync all)
         $pdo->exec('DELETE FROM products');
         $stmtProd = $pdo->prepare('
-            INSERT INTO products (id, name, category, price, discount_percent, badge, image, description, featured, needs_car, active)
-            VALUES (:id, :name, :category, :price, :discount_percent, :badge, :image, :description, :featured, :needs_car, :active)
+            INSERT INTO products (id, name, category, price, discount_percent, badge, image, images, description, featured, needs_car, active)
+            VALUES (:id, :name, :category, :price, :discount_percent, :badge, :image, :images, :description, :featured, :needs_car, :active)
         ');
         foreach (($data['products'] ?? []) as $p) {
+            $images = normalize_product_images($p['images'] ?? [], (string) ($p['image'] ?? ''));
             $stmtProd->execute([
                 ':id' => (string) $p['id'],
                 ':name' => (string) $p['name'],
@@ -529,7 +541,8 @@ function save_store_data(array $data): bool
                 ':price' => (int) $p['price'],
                 ':discount_percent' => max(0, min(99, (int) ($p['discount_percent'] ?? 0))),
                 ':badge' => (string) ($p['badge'] ?? ''),
-                ':image' => (string) ($p['image'] ?? ''),
+                ':image' => $images[0] ?? '',
+                ':images' => json_encode($images, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                 ':description' => (string) ($p['description'] ?? ''),
                 ':featured' => !empty($p['featured']) ? 1 : 0,
                 ':needs_car' => !empty($p['needs_car']) ? 1 : 0,
@@ -620,6 +633,59 @@ function handle_product_image_upload(array $file): array
     }
 
     return ['ok' => true, 'path' => 'uploads/products/' . $filename];
+}
+
+/**
+ * Normalisasi array gambar produk menjadi daftar string unik yang tidak kosong.
+ */
+function normalize_product_images(mixed $images, string $fallbackImage = ''): array
+{
+    $result = [];
+    if (is_array($images)) {
+        foreach ($images as $item) {
+            $clean = trim((string) $item);
+            if ($clean !== '' && !in_array($clean, $result, true)) {
+                $result[] = $clean;
+            }
+        }
+    }
+    $fallback = trim($fallbackImage);
+    if (empty($result) && $fallback !== '') {
+        $result[] = $fallback;
+    }
+    return $result;
+}
+
+/**
+ * Unggah beberapa foto produk sekaligus dari input name="image_files[]".
+ * Mengembalikan ['ok' => true, 'paths' => [...]] atau ['ok' => false, 'error' => '...'].
+ */
+function handle_product_images_upload(array $files): array
+{
+    if (!isset($files['name']) || !is_array($files['name'])) {
+        return ['ok' => true, 'paths' => []];
+    }
+
+    $paths = [];
+    $count = count($files['name']);
+    for ($i = 0; $i < $count; $i++) {
+        $single = [
+            'name' => $files['name'][$i] ?? '',
+            'type' => $files['type'][$i] ?? '',
+            'tmp_name' => $files['tmp_name'][$i] ?? '',
+            'error' => $files['error'][$i] ?? UPLOAD_ERR_NO_FILE,
+            'size' => $files['size'][$i] ?? 0,
+        ];
+        $res = handle_product_image_upload($single);
+        if (empty($res['ok'])) {
+            return ['ok' => false, 'error' => $res['error'] ?? 'Gagal mengunggah gambar.'];
+        }
+        if (!empty($res['path'])) {
+            $paths[] = (string) $res['path'];
+        }
+    }
+
+    return ['ok' => true, 'paths' => $paths];
 }
 
 /**
