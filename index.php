@@ -574,14 +574,18 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
 
           <!-- Panel Kirim Kurir -->
           <div id="modal-delivery-panel" class="space-y-3">
-            <div class="flex gap-2">
-              <div class="relative flex-1">
-                <input id="modal-address-search" type="text" placeholder="Cari alamat tujuan pengiriman..." class="w-full px-3.5 py-2.5 rounded-xl border border-sage/30 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sage" />
+            <div class="relative">
+              <div class="flex gap-2">
+                <div class="relative flex-1">
+                  <input id="modal-address-search" type="text" autocomplete="off" placeholder="Ketik alamat tujuan (muncul saran otomatis)..." class="w-full px-3.5 py-2.5 rounded-xl border border-sage/30 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sage" />
+                </div>
+                <button type="button" id="modal-search-btn" class="px-3.5 py-2.5 rounded-xl bg-forest hover:bg-forest/90 text-ivory text-xs font-semibold shrink-0">Cari</button>
+                <button type="button" id="modal-gps-btn" title="Gunakan Lokasi Saya" class="px-3 py-2.5 rounded-xl bg-white border border-sage/30 hover:bg-sage-soft text-forest shrink-0">
+                  <i data-lucide="locate-fixed" class="w-4 h-4 text-sage-dark"></i>
+                </button>
               </div>
-              <button type="button" id="modal-search-btn" class="px-3.5 py-2.5 rounded-xl bg-forest hover:bg-forest/90 text-ivory text-xs font-semibold shrink-0">Cari</button>
-              <button type="button" id="modal-gps-btn" title="Gunakan Lokasi Saya" class="px-3 py-2.5 rounded-xl bg-white border border-sage/30 hover:bg-sage-soft text-forest shrink-0">
-                <i data-lucide="locate-fixed" class="w-4 h-4 text-sage-dark"></i>
-              </button>
+              <!-- Dropdown Suggestion Alamat -->
+              <div id="modal-address-suggestions" class="hidden absolute left-0 right-0 mt-1.5 bg-white rounded-2xl border border-sage/30 shadow-float z-30 max-h-52 overflow-y-auto divide-y divide-sage/10"></div>
             </div>
 
             <!-- Peta Mini Interaktif -->
@@ -945,19 +949,100 @@ $shippingJson = json_encode($shipping, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_S
       el.addEventListener('input', () => { modalWaBtn.href = createWhatsAppUrl(buildWhatsAppOrderMessage()); });
     });
 
+    const addrSuggestionsEl = document.getElementById('modal-address-suggestions');
+    let addrDebounceTimer = null;
+    let addrAbortController = null;
+
+    function hideAddrSuggestions() {
+      if (addrSuggestionsEl) addrSuggestionsEl.classList.add('hidden');
+    }
+
+    function escapeAttrText(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    async function fetchAddressSuggestions(query) {
+      if (!addrSuggestionsEl) return;
+      if (addrAbortController) addrAbortController.abort();
+      addrAbortController = new AbortController();
+
+      addrSuggestionsEl.innerHTML = '<div class="px-4 py-3 text-xs text-muted">Mencari saran lokasi...</div>';
+      addrSuggestionsEl.classList.remove('hidden');
+
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=id&q=${encodeURIComponent(query)}`,
+          { signal: addrAbortController.signal }
+        );
+        const items = await res.json();
+
+        if (!items || items.length === 0) {
+          addrSuggestionsEl.innerHTML = '<div class="px-4 py-3 text-xs text-muted">Lokasi tidak ditemukan. Coba tambah nama kota/kecamatan.</div>';
+          return;
+        }
+
+        addrSuggestionsEl.innerHTML = items.map((item, idx) => `
+          <button
+            type="button"
+            data-sugg-idx="${idx}"
+            class="w-full px-4 py-2.5 text-left hover:bg-sage-soft transition-colors flex items-start gap-2.5"
+          >
+            <i data-lucide="map-pin" class="w-4 h-4 text-coral-dark shrink-0 mt-0.5"></i>
+            <span class="text-xs text-forest leading-snug line-clamp-2">${escapeAttrText(item.display_name)}</span>
+          </button>
+        `).join('');
+
+        addrSuggestionsEl.querySelectorAll('button[data-sugg-idx]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const chosen = items[Number(btn.dataset.suggIdx)];
+            if (!chosen) return;
+            modalAddrSearch.value = chosen.display_name;
+            modalAddrDetail.value = chosen.display_name;
+            hideAddrSuggestions();
+            setOrderDestination(parseFloat(chosen.lat), parseFloat(chosen.lon), true);
+            modalWaBtn.href = createWhatsAppUrl(buildWhatsAppOrderMessage());
+          });
+        });
+        lucide.createIcons();
+      } catch (err) {
+        if (err.name !== 'AbortError') {
+          hideAddrSuggestions();
+        }
+      }
+    }
+
+    modalAddrSearch.addEventListener('input', () => {
+      clearTimeout(addrDebounceTimer);
+      const q = modalAddrSearch.value.trim();
+      if (q.length < 3) {
+        hideAddrSuggestions();
+        return;
+      }
+      addrDebounceTimer = setTimeout(() => fetchAddressSuggestions(q), 350);
+    });
+
+    document.addEventListener('click', (e) => {
+      if (addrSuggestionsEl && !addrSuggestionsEl.contains(e.target) && e.target !== modalAddrSearch) {
+        hideAddrSuggestions();
+      }
+    });
+
     async function searchOrderAddress() {
       const q = modalAddrSearch.value.trim();
       if (!q) return;
+      hideAddrSuggestions();
       const btn = document.getElementById('modal-search-btn');
       btn.disabled = true;
       btn.textContent = '...';
       try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`);
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=id&q=${encodeURIComponent(q)}`);
         const data = await res.json();
         if (data && data.length > 0) {
-          if (!modalAddrDetail.value.trim()) {
-            modalAddrDetail.value = data[0].display_name;
-          }
+          modalAddrDetail.value = data[0].display_name;
           setOrderDestination(parseFloat(data[0].lat), parseFloat(data[0].lon), true);
         }
       } catch (e) {
